@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Result {{ result.scan_uid }}{% endblock %}
+{% block page_title %}Forensic Comparison — {{ result.scan_uid }}{% endblock %}
+{% block page_subtitle %}Side-by-side algorithmic analysis, keypoint evidence &amp; manual verification{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <a href="{{ url_for('history') }}" class="btn btn-sm btn-pg-outline"><i class="bi bi-arrow-left"></i> Back to History</a>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="POST" action="{{ url_for('generate_pdf', result_id=result.id) }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-pg-primary"><i class="bi bi-file-earmark-pdf-fill"></i> Generate PDF Report</button>
+    </form>
+    <form method="POST" action="{{ url_for('delete_history_record', detection_result_id=result.id) }}" data-confirm="Delete scan record {{ result.scan_uid }}?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-pg-danger"><i class="bi bi-trash"></i> Delete</button>
+    </form>
+  </div>
+</div>
+
+<!-- Score Hero Banner -->
+<div class="pg-glass p-4 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-md-8">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="pg-mono text-info fw-semibold">{{ result.scan_uid }}</span>
+        <span class="pg-badge {{ result.classification|classification_badge }}">{{ result.classification }}</span>
+        <span class="pg-badge {{ (hist.verification_status if hist else 'Unreviewed')|status_badge }}">
+          {{ hist.verification_status if hist else 'Unreviewed' }}
+        </span>
+      </div>
+      <h4 class="mb-2">{{ result.reference_title_snapshot }} <span class="pg-muted fw-normal fs-6">vs.</span> {{ result.uploaded_filename_snapshot }}</h4>
+      <div class="small pg-muted">
+        <i class="bi bi-globe2 me-1"></i>Source: <strong class="text-light">{{ result.source_name }}</strong>
+        {% if result.source_url %}
+        · <a href="{{ result.source_url }}" target="_blank" rel="noopener noreferrer">{{ result.source_url|short_url(60) }} <i class="bi bi-box-arrow-up-right"></i></a>
+        {% endif %}
+        · <i class="bi bi-clock ms-2 me-1"></i>{{ result.created_at }} UTC
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <div class="small pg-muted text-uppercase fw-semibold" style="letter-spacing:0.08em;">Composite Estimate</div>
+      <div class="display-4 fw-bold pg-display {% if result.similarity_score >= 75 %}text-success{% elif result.similarity_score >= 45 %}text-warning{% else %}pg-muted{% endif %}">
+        {{ '%.1f'|format(result.similarity_score) }}%
+      </div>
+    </div>
+  </div>
+  <div class="pg-progress mt-3" style="height:10px;">
+    <div class="pg-progress-bar {% if result.similarity_score >= 75 %}high{% elif result.similarity_score >= 45 %}possible{% else %}low{% endif %}" style="width:{{ result.similarity_score }}%"></div>
+  </div>
+</div>
+
+<!-- Side-by-Side Images -->
+{% set ref_url = url_for('media_reference', image_id=result.reference_image_id) if result.reference_image_id else '' %}
+{% set test_url = url_for('media_upload', image_id=result.uploaded_image_id) if result.uploaded_image_id else (url_for('media_discovered', result_id=result.id) if result.discovered_image_path else '') %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="pg-glass p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-semibold text-info"><i class="bi bi-shield-lock me-1"></i>Original Reference Photo</span>
+        <span class="pg-mono small pg-muted">{{ details.get('ref_dimensions', '') }}</span>
+      </div>
+      <div class="rounded-3 overflow-hidden bg-black d-flex align-items-center justify-content-center border border-info border-opacity-25" style="height:300px;">
+        {% if ref_url %}
+        <img src="{{ ref_url }}" class="w-100 h-100 object-fit-contain" alt="Original Reference" role="button" onclick="PG.openLightbox('{{ ref_url }}', 'Original Reference')">
+        {% else %}
+        <div class="small pg-muted">Reference image was deleted.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="pg-glass p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-semibold" style="color:#d8b4fe;"><i class="bi bi-image me-1"></i>Compared / Discovered Image</span>
+        <span class="pg-mono small pg-muted">{{ details.get('test_dimensions', '') }}</span>
+      </div>
+      <div class="rounded-3 overflow-hidden bg-black d-flex align-items-center justify-content-center border border-secondary border-opacity-25" style="height:300px;">
+        {% if test_url %}
+        <img src="{{ test_url }}" class="w-100 h-100 object-fit-contain" alt="Compared Image" role="button" onclick="PG.openLightbox('{{ test_url }}', 'Compared Image')">
+        {% else %}
+        <div class="small pg-muted">Compared image unavailable.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ORB Keypoint Match Map & Interactive Overlay Slider -->
+{% if result.match_visualization_path %}
+<div class="pg-glass p-3 p-md-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="pg-card-title"><i class="bi bi-diagram-3-fill text-info"></i> ORB Feature Keypoint Correspondence Map</h5>
+    <span class="small pg-muted">{{ result.orb_good_matches }} good matches · {{ result.orb_inliers }} RANSAC inliers</span>
+  </div>
+  <div class="rounded-4 overflow-hidden border border-info border-opacity-25 bg-black text-center">
+    <img src="{{ url_for('media_match', result_id=result.id) }}" class="img-fluid" alt="ORB keypoint matching map" role="button" onclick="PG.openLightbox('{{ url_for('media_match', result_id=result.id) }}', 'ORB Keypoint Correspondence')">
+  </div>
+</div>
+{% endif %}
+
+{% if ref_url and test_url %}
+<div class="pg-glass p-3 p-md-4 mb-4">
+  <h5 class="pg-card-title mb-3"><i class="bi bi-sliders text-info"></i> Interactive Overlay Comparison Slider</h5>
+  <div class="pg-compare-slider" id="pg-compare-slider">
+    <img src="{{ test_url }}" alt="Compared base">
+    <div class="pg-compare-top-wrap">
+      <img src="{{ ref_url }}" alt="Reference overlay">
+    </div>
+    <input type="range" class="pg-compare-range" min="0" max="100" value="50" aria-label="Drag to compare original and candidate photos">
+    <span class="pg-compare-label left">REFERENCE</span>
+    <span class="pg-compare-label right">COMPARED</span>
+  </div>
+</div>
+{% endif %}
+
+<!-- Metrics Breakdown & Manual Verification Form -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-cpu text-info"></i> Algorithm Breakdown</h5>
+        <span class="pg-mono small pg-muted">{{ details.get('weighting_mode', 'balanced_multimodal') }}</span>
+      </div>
+      <div class="pg-card-body">
+        {% set weights = details.get('algorithm_weights', {'phash':35, 'dhash':25, 'orb':32, 'histogram':8}) %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>Perceptual Hash (pHash) — dist {{ result.phash_distance }}/64 (weight {{ weights.phash }}%)</span><strong class="text-white">{{ '%.1f'|format(result.phash_score) }}%</strong></div>
+          <div class="pg-progress"><div class="pg-progress-bar" style="width:{{ result.phash_score }}%"></div></div>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>Difference Hash (dHash) — dist {{ result.dhash_distance }}/64 (weight {{ weights.dhash }}%)</span><strong class="text-white">{{ '%.1f'|format(result.dhash_score) }}%</strong></div>
+          <div class="pg-progress"><div class="pg-progress-bar" style="width:{{ result.dhash_score }}%"></div></div>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>ORB Features ({{ result.orb_good_matches }} good / {{ result.orb_inliers }} inliers; weight {{ weights.orb }}%)</span><strong class="text-white">{{ '%.1f'|format(result.orb_score) }}%</strong></div>
+          <div class="pg-progress"><div class="pg-progress-bar" style="width:{{ result.orb_score }}%"></div></div>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>HSV Color Histogram Correlation (weight {{ weights.histogram }}%)</span><strong class="text-white">{{ '%.1f'|format(result.histogram_score) }}%</strong></div>
+          <div class="pg-progress"><div class="pg-progress-bar" style="width:{{ result.histogram_score }}%"></div></div>
+        </div>
+
+        <div class="p-3 rounded-3 bg-black bg-opacity-25 border border-secondary border-opacity-25 small pg-muted">
+          <strong class="text-white d-block mb-1">Algorithmic Observation</strong>
+          {{ result.observation }}
+        </div>
+
+        {% if details.get('ref_phash') %}
+        <div class="row g-2 mt-3 pg-mono small" style="font-size:0.72rem;">
+          <div class="col-sm-6"><div class="p-2 rounded bg-black bg-opacity-25"><span class="pg-muted">Ref pHash/dHash:</span> <span class="text-info">{{ details.ref_phash }}</span> / {{ details.ref_dhash }}</div></div>
+          <div class="col-sm-6"><div class="p-2 rounded bg-black bg-opacity-25"><span class="pg-muted">Test pHash/dHash:</span> <span style="color:#d8b4fe;">{{ details.test_phash }}</span> / {{ details.test_dhash }}</div></div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-person-check text-info"></i> Manual Verification</h5>
+      </div>
+      <div class="pg-card-body">
+        <form method="POST" action="{{ url_for('view_result', result_id=result.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Verification Status</label>
+            <select class="form-select" name="verification_status">
+              <option value="Unreviewed" {% if (hist.verification_status if hist else '') == 'Unreviewed' %}selected{% endif %}>Unreviewed</option>
+              {% for st in valid_statuses %}
+              <option value="{{ st }}" {% if (hist.verification_status if hist else '') == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Reviewer Notes</label>
+            <textarea class="form-control" name="reviewer_notes" rows="5" placeholder="Record your manual findings, context, or follow-up decision...">{{ hist.reviewer_notes if hist else '' }}</textarea>
+          </div>
+          <button type="submit" class="btn-pg-primary w-100 py-2">
+            <i class="bi bi-check2-square"></i> Save Verification Status
+          </button>
+        </form>
+        <div class="pg-disclaimer-bar mt-3 mb-0">
+          <i class="bi bi-shield-exclamation mt-1"></i>
+          <div style="font-size:0.78rem;">PHOTO GUARD AI never automatically classifies a possible match as confirmed unauthorized usage.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/detection.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}PDF Forensic Reports{% endblock %}
+{% block page_subtitle %}Generate and download branded ReportLab PDF evidence documents{% endblock %}
+
+{% block content %}
+<!-- Generate Executive Summary Action -->
+<div class="pg-glass p-4 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div>
+    <h5 class="mb-1"><i class="bi bi-file-earmark-bar-graph text-info me-2"></i>Executive Monitoring Summary Report</h5>
+    <p class="small pg-muted mb-0">Exports a branded PDF overview of your account metrics and up to 50 latest detection records.</p>
+  </div>
+  <form method="POST" action="{{ url_for('generate_summary_pdf') }}" class="m-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn-pg-primary"><i class="bi bi-file-earmark-pdf-fill"></i> Generate Summary PDF</button>
+  </form>
+</div>
+
+<!-- Generated PDFs Archive -->
+<div class="pg-glass mb-4">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-archive text-info"></i> Generated Reports ({{ reports|length }})</h5>
+  </div>
+  {% if reports %}
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead>
+        <tr>
+          <th>Report ID</th>
+          <th>Title</th>
+          <th>Scan / Score</th>
+          <th>Size</th>
+          <th>Downloads</th>
+          <th>Generated (UTC)</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rep in reports %}
+        <tr>
+          <td class="pg-mono small text-info">{{ rep.report_uid }}</td>
+          <td class="small fw-semibold text-white">{{ rep.title }}</td>
+          <td class="small">
+            {% if rep.scan_uid %}
+            <span class="pg-mono me-1">{{ rep.scan_uid }}</span>
+            <span class="pg-badge {{ rep.classification|classification_badge }}">{{ '%.1f'|format(rep.similarity_score) }}%</span>
+            {% else %}
+            <span class="pg-badge status-resolved">Portfolio Summary</span>
+            {% endif %}
+          </td>
+          <td class="pg-mono small pg-muted">{{ rep.file_size|filesize }}</td>
+          <td class="pg-mono small">{{ rep.download_count }}</td>
+          <td class="pg-mono small pg-muted">{{ rep.created_at }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('download_pdf', report_id=rep.id) }}" class="btn btn-sm btn-pg-primary py-1 px-2">
+              <i class="bi bi-download"></i> Download
+            </a>
+            <form method="POST" action="{{ url_for('delete_pdf', report_id=rep.id) }}" class="d-inline" data-confirm="Delete report {{ rep.report_uid }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-pg-danger py-1 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="pg-empty-state">
+    <div class="pg-empty-icon"><i class="bi bi-file-earmark-pdf"></i></div>
+    <h6>No PDF Reports Generated Yet</h6>
+    <p class="small pg-muted mb-0">Generate an executive summary above or pick any individual scan below to build a full visual forensic report.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Individual Scan Report Picker -->
+<div class="pg-glass">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-cpu text-info"></i> Generate Report From Any Detection Scan</h5>
+  </div>
+  {% if available_scans %}
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead><tr><th>Scan ID</th><th>Reference</th><th>Compared</th><th>Score</th><th>Classification</th><th>Date</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for s in available_scans %}
+        <tr>
+          <td class="pg-mono small text-info">{{ s.scan_uid }}</td>
+          <td class="small text-white">{{ s.reference_title_snapshot }}</td>
+          <td class="small text-truncate" style="max-width:170px;">{{ s.uploaded_filename_snapshot }}</td>
+          <td class="fw-bold text-white">{{ '%.1f'|format(s.similarity_score) }}%</td>
+          <td><span class="pg-badge {{ s.classification|classification_badge }}">{{ s.classification }}</span></td>
+          <td class="pg-mono small pg-muted">{{ s.created_at }}</td>
+          <td class="text-end">
+            <form method="POST" action="{{ url_for('generate_pdf', result_id=s.id) }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-pg-outline py-1 px-2"><i class="bi bi-plus-lg"></i> Build PDF</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center small pg-muted">Run at least one AI detection scan to generate individual forensic PDF reports.</div>
+  {% endif %}
+</div>
+{% endblock %}

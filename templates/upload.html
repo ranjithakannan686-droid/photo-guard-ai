@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Upload Photos{% endblock %}
+{% block page_title %}Upload Candidate Photos{% endblock %}
+{% block page_subtitle %}Drag &amp; drop JPG, JPEG, or PNG images to compare against your reference vault{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12">
+    <div class="pg-glass p-4">
+      <form id="pg-upload-form" action="{{ url_for('upload_photos') }}" method="POST" enctype="multipart/form-data" data-ajax-upload="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="pg-dropzone mb-3" id="pg-upload-dropzone" role="button" tabindex="0" aria-label="Drop images here or click to browse">
+          <div class="pg-dropzone-icon"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+          <h5 class="mb-1">Drag &amp; Drop Images Here</h5>
+          <p class="small pg-muted mb-2">or click to browse multiple files from your device</p>
+          <div class="d-flex justify-content-center flex-wrap gap-2 small">
+            <span class="pg-badge status-review">JPG / JPEG / PNG</span>
+            <span class="pg-badge status-muted">Max 10 MB per image</span>
+            <span class="pg-badge status-muted">50 MB per batch</span>
+          </div>
+          <input type="file" id="pg-upload-input" name="images" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple class="d-none">
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-5">
+            <label class="form-label">Source Label</label>
+            <input type="text" class="form-control" name="source_label" value="Manual Upload" placeholder="e.g., Screenshot / Blog Download">
+          </div>
+          <div class="col-md-7">
+            <label class="form-label">Optional Notes</label>
+            <input type="text" class="form-control" name="notes" placeholder="Where you encountered these images (optional)">
+          </div>
+        </div>
+
+        <!-- Client Preview Grid -->
+        <div class="row g-3 mb-3" id="pg-upload-preview-grid"></div>
+
+        <!-- Upload Progress Indicator -->
+        <div class="d-none mb-3" id="pg-upload-progress-wrap">
+          <div class="d-flex justify-content-between small mb-1">
+            <span id="pg-upload-progress-label" class="text-info">Uploading...</span>
+            <span class="pg-muted">Secure Pillow Validation</span>
+          </div>
+          <div class="pg-progress">
+            <div class="pg-progress-bar" id="pg-upload-progress-bar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="small pg-muted">
+            <i class="bi bi-shield-check text-info me-1"></i>
+            {% if ref_count > 0 %}{{ ref_count }} reference photo(s) ready for matching.{% else %}<span class="text-warning">Tip: Register at least one reference photo before scanning.</span>{% endif %}
+          </span>
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('detection') }}" class="btn btn-pg-outline"><i class="bi bi-cpu"></i> Go to AI Detection</a>
+            <button type="submit" class="btn btn-pg-primary" id="pg-upload-submit-btn" disabled>
+              <i class="bi bi-cloud-check-fill"></i> Upload Securely
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Uploaded Images Gallery -->
+  <div class="col-12">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="mb-0"><i class="bi bi-images text-info me-2"></i>Uploaded Photo Queue ({{ uploads|length }})</h5>
+      {% if uploads %}
+      <a href="{{ url_for('detection') }}" class="btn btn-sm btn-pg-primary"><i class="bi bi-play-fill"></i> Scan All in AI Engine</a>
+      {% endif %}
+    </div>
+
+    {% if uploads %}
+    <div class="row g-3">
+      {% for u in uploads %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="pg-photo-card">
+          <div class="pg-photo-thumb">
+            <img src="{{ url_for('media_upload', image_id=u.id) }}"
+                 alt="{{ u.original_filename }}"
+                 class="{% if current_user.privacy_blur_previews %}pg-blur-sensitive{% endif %}"
+                 role="button"
+                 onclick="PG.openLightbox('{{ url_for('media_upload', image_id=u.id) }}', '{{ u.original_filename|e }}')">
+            <span class="position-absolute bottom-0 start-0 m-2 pg-badge status-muted" style="font-size:0.68rem;">{{ u.source_label }}</span>
+          </div>
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="small fw-semibold text-white text-truncate mb-1">{{ u.original_filename }}</div>
+            <div class="pg-muted mb-2" style="font-size:0.74rem;">{{ u.width }}×{{ u.height }} · {{ u.file_size|filesize }}</div>
+            <div class="pg-mono small text-info mb-2" style="font-size:0.69rem;">pHash: {{ u.phash }}</div>
+            <div class="d-flex gap-2 mt-auto">
+              <a href="{{ url_for('detection', upload_id=u.id) }}" class="btn btn-sm btn-pg-outline flex-grow-1 py-1"><i class="bi bi-cpu"></i> Match</a>
+              <form method="POST" action="{{ url_for('delete_uploaded_image', image_id=u.id) }}" data-confirm="Remove uploaded photo '{{ u.original_filename }}'?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-pg-danger py-1 px-2" title="Delete"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="pg-glass pg-empty-state">
+      <div class="pg-empty-icon"><i class="bi bi-cloud-upload"></i></div>
+      <h6>No Uploaded Candidate Photos Yet</h6>
+      <p class="small pg-muted mb-0">Drop resized, cropped, compressed, or suspected copies above to test them against your registered originals.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/detection.js') }}"></script>
+{% endblock %}

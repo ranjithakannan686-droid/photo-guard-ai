@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}AI Image Detection{% endblock %}
+{% block page_title %}AI Image Matching Engine{% endblock %}
+{% block page_subtitle %}Compare uploaded candidate images against your reference vault using pHash, dHash, ORB &amp; RANSAC{% endblock %}
+
+{% block content %}
+<div class="pg-disclaimer-bar mb-4">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div><strong>How Scores Work:</strong> Composite scores combine Perceptual Hash (pHash), Difference Hash (dHash), CLAHE-normalized ORB feature matching with RANSAC homography checks, and HSV color histogram correlation. Scores are algorithmic estimates—always verify manually.</div>
+</div>
+
+{% if not references or not uploads %}
+<div class="pg-glass pg-empty-state mb-4">
+  <div class="pg-empty-icon"><i class="bi bi-cpu"></i></div>
+  <h5>Ready to Run AI Image Detection?</h5>
+  <p class="small pg-muted mb-3">
+    You need at least <strong>1 Reference Photo</strong> ({{ references|length }} found) and <strong>1 Uploaded Candidate Photo</strong> ({{ uploads|length }} found) to execute comparisons.
+  </p>
+  <div class="d-flex justify-content-center flex-wrap gap-2">
+    {% if not references %}<a href="{{ url_for('reference_images') }}" class="btn btn-pg-primary"><i class="bi bi-shield-plus"></i> Add Reference Photo</a>{% endif %}
+    {% if not uploads %}<a href="{{ url_for('upload_photos') }}" class="btn btn-pg-outline"><i class="bi bi-cloud-arrow-up"></i> Upload Candidate Photo</a>{% endif %}
+  </div>
+</div>
+{% else %}
+<div class="row g-4 mb-4">
+  <!-- Reference Selection -->
+  <div class="col-lg-6">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-shield-lock text-info"></i> 1. Reference Photos ({{ references|length }})</h5>
+        <div class="form-check form-check-inline m-0">
+          <input class="form-check-input" type="checkbox" id="pg-select-all-refs" {% if not preselect_ref %}checked{% endif %}>
+          <label class="form-check-label small pg-muted" for="pg-select-all-refs">Select all</label>
+        </div>
+      </div>
+      <div class="pg-card-body" style="max-height:360px;overflow-y:auto;">
+        <div class="row g-2">
+          {% for r in references %}
+          <div class="col-6 col-sm-4">
+            <label class="pg-photo-card cursor-pointer mb-0" style="cursor:pointer;">
+              <div class="pg-photo-thumb">
+                <img src="{{ url_for('media_reference', image_id=r.id) }}" class="{% if current_user.privacy_blur_previews %}pg-blur-sensitive{% endif %}" alt="{{ r.title }}">
+                <input type="checkbox" class="form-check-input pg-ref-check position-absolute top-0 start-0 m-2" value="{{ r.id }}"
+                       {% if (preselect_ref and preselect_ref == r.id) or (not preselect_ref) %}checked{% endif %}>
+              </div>
+              <div class="p-2 small text-white text-truncate">{{ r.title }}</div>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Selection -->
+  <div class="col-lg-6">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-images" style="color:#c084fc;"></i> 2. Candidate Uploads ({{ uploads|length }})</h5>
+        <div class="form-check form-check-inline m-0">
+          <input class="form-check-input" type="checkbox" id="pg-select-all-uploads" {% if not preselect_upload %}checked{% endif %}>
+          <label class="form-check-label small pg-muted" for="pg-select-all-uploads">Select all</label>
+        </div>
+      </div>
+      <div class="pg-card-body" style="max-height:360px;overflow-y:auto;">
+        <div class="row g-2">
+          {% for u in uploads %}
+          <div class="col-6 col-sm-4">
+            <label class="pg-photo-card mb-0" style="cursor:pointer;">
+              <div class="pg-photo-thumb">
+                <img src="{{ url_for('media_upload', image_id=u.id) }}" class="{% if current_user.privacy_blur_previews %}pg-blur-sensitive{% endif %}" alt="{{ u.original_filename }}">
+                <input type="checkbox" class="form-check-input pg-upload-check position-absolute top-0 start-0 m-2" value="{{ u.id }}"
+                       {% if (preselect_upload and preselect_upload == u.id) or (not preselect_upload) %}checked{% endif %}>
+              </div>
+              <div class="p-2 small text-white text-truncate">{{ u.original_filename }}</div>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Launch Trigger Bar -->
+<div class="pg-glass p-3 p-md-4 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div>
+    <div class="fw-semibold text-white mb-1">Algorithm Pipeline Ready</div>
+    <div class="small pg-muted">Thresholds: <span class="text-success">≥75% High Similarity</span> · <span class="text-warning">45–74.9% Possible Match</span> · <span class="text-secondary">&lt;45% No Strong Match</span></div>
+  </div>
+  <button type="button" class="btn-pg-primary px-4 py-3" id="pg-run-detection-btn">
+    <i class="bi bi-play-circle-fill fs-5"></i> Run AI Similarity Scan
+  </button>
+</div>
+{% endif %}
+
+<!-- Live Scan Results Container -->
+<div id="pg-live-results" class="mb-4"></div>
+
+<!-- Recent Persisted Results -->
+{% if recent_results %}
+<div class="pg-glass">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-clock-history text-info"></i> Recent Comparison Results</h5>
+    <a href="{{ url_for('history') }}" class="small">View all history <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Reference</th>
+          <th>Compared Image</th>
+          <th>pHash / dHash</th>
+          <th>ORB Matches</th>
+          <th>Composite</th>
+          <th>Classification</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for res in recent_results %}
+        <tr>
+          <td class="pg-mono small text-info">{{ res.scan_uid }}</td>
+          <td class="small text-white">{{ res.reference_title_snapshot }}</td>
+          <td class="small text-truncate" style="max-width:170px;">{{ res.uploaded_filename_snapshot }}</td>
+          <td class="pg-mono small">{{ '%.0f'|format(res.phash_score) }}% / {{ '%.0f'|format(res.dhash_score) }}%</td>
+          <td class="pg-mono small">{{ res.orb_good_matches }} <span class="pg-muted">({{ res.orb_inliers }} inl.)</span></td>
+          <td><strong class="text-white">{{ '%.1f'|format(res.similarity_score) }}%</strong></td>
+          <td><span class="pg-badge {{ res.classification|classification_badge }}">{{ res.classification }}</span></td>
+          <td class="text-end">
+            <a href="{{ url_for('view_result', result_id=res.id) }}" class="btn btn-sm btn-pg-outline py-1 px-2">Inspect</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/detection.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Account &amp; Monitoring Settings{% endblock %}
+{% block page_subtitle %}Configure alert thresholds, notifications, privacy blurring &amp; retention preferences{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="POST" action="{{ url_for('auth.settings') }}" class="pg-glass p-4 mb-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save_preferences">
+
+      <h5 class="mb-3"><i class="bi bi-bell-fill text-info me-2"></i>Alert &amp; Notification Preferences</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label class="form-label d-flex justify-content-between">
+            <span>Minimum Alert Threshold</span>
+            <strong class="text-info pg-mono" id="pg-thresh-out">{{ '%.0f'|format(current_user.alert_threshold) }}%</strong>
+          </label>
+          <input type="range" class="form-range" name="alert_threshold" min="25" max="95" step="5"
+                 value="{{ '%.0f'|format(current_user.alert_threshold) }}"
+                 oninput="document.getElementById('pg-thresh-out').textContent = this.value + '%'">
+          <div class="small pg-muted">Alerts trigger when a comparison meets or exceeds this estimated score.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Optional Alert Recipient Email</label>
+          <input type="email" class="form-control" name="smtp_recipient_email" value="{{ current_user.smtp_recipient_email }}" placeholder="{{ current_user.email }}">
+          <div class="small pg-muted mt-1">
+            SMTP Status:
+            {% if smtp_configured %}<span class="text-success">Configured via environment</span>{% else %}<span class="text-warning">Not configured (in-app alerts active)</span>{% endif %}
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="email_notif" name="email_notifications" {% if current_user.email_notifications %}checked{% endif %}>
+            <label class="form-check-label small" for="email_notif">Send email alerts when SMTP is configured</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="high_only" name="notify_high_only" {% if current_user.notify_high_only %}checked{% endif %}>
+            <label class="form-check-label small" for="high_only">Only raise alerts for <strong>High Similarity</strong> (≥75%) detections</label>
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-secondary border-opacity-25 my-4">
+
+      <h5 class="mb-3"><i class="bi bi-arrow-repeat text-info me-2"></i>Background Monitoring Preferences</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="mon_en" name="monitoring_enabled" {% if current_user.monitoring_enabled %}checked{% endif %}>
+            <label class="form-check-label small fw-semibold text-white" for="mon_en">Enable scheduled APScheduler scans</label>
+          </div>
+          <div class="small pg-muted mt-1">Runs only when an authorized source integration is active.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Scan Frequency</label>
+          <select name="monitoring_frequency_minutes" class="form-select">
+            {% for mins, label in [(15, 'Every 15 minutes'), (30, 'Every 30 minutes'), (60, 'Every hour'), (180, 'Every 3 hours'), (360, 'Every 6 hours'), (720, 'Every 12 hours'), (1440, 'Once daily')] %}
+            <option value="{{ mins }}" {% if current_user.monitoring_frequency_minutes == mins %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <hr class="border-secondary border-opacity-25 my-4">
+
+      <h5 class="mb-3"><i class="bi bi-eye-slash-fill text-info me-2"></i>Privacy Settings</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="blur_prev" name="privacy_blur_previews" {% if current_user.privacy_blur_previews %}checked{% endif %}>
+            <label class="form-check-label small" for="blur_prev">Blur image thumbnails until hovered</label>
+          </div>
+          <div class="small pg-muted mt-1">Helpful during live screen shares or public demonstrations.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Retention Preference (Days)</label>
+          <input type="number" class="form-control" name="privacy_retain_days" min="7" max="365" value="{{ current_user.privacy_retain_days }}">
+        </div>
+      </div>
+
+      <button type="submit" class="btn-pg-primary px-4"><i class="bi bi-save"></i> Save All Preferences</button>
+    </form>
+  </div>
+
+  <!-- Danger Zone -->
+  <div class="col-lg-4">
+    <div class="pg-glass p-4 border-danger border-opacity-25 mb-4">
+      <h5 class="text-danger mb-2"><i class="bi bi-exclamation-triangle-fill me-2"></i>Data Controls</h5>
+      <p class="small pg-muted mb-3">Manage or remove stored scan data inside your isolated account.</p>
+
+      <form method="POST" action="{{ url_for('auth.settings') }}" class="mb-3" data-confirm="Clear all detection history records? Reference photos will be preserved.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="purge_history">
+        <button type="submit" class="btn btn-sm btn-pg-outline w-100"><i class="bi bi-trash3"></i> Clear Detection History</button>
+      </form>
+
+      <hr class="border-secondary border-opacity-25">
+
+      <form method="POST" action="{{ url_for('auth.settings') }}" data-confirm="PERMANENTLY delete your account and all uploaded photos, history, and reports?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="delete_account">
+        <label class="form-label text-danger small">Confirm Password to Delete Account</label>
+        <input type="password" class="form-control form-control-sm mb-2" name="confirm_password" placeholder="Enter your password" required>
+        <button type="submit" class="btn btn-sm btn-pg-danger w-100"><i class="bi bi-person-x-fill"></i> Delete Account Permanently</button>
+      </form>
+    </div>
+
+    <div class="pg-glass p-4 mb-4">
+      <h6 class="text-white mb-2"><i class="bi bi-phone-fill text-info me-2"></i>Install Mobile App (PWA)</h6>
+      <p class="small pg-muted mb-3">Install PHOTO GUARD AI onto your phone or desktop as a standalone full-screen app icon (works over HTTPS or localhost).</p>
+      <button type="button" class="btn btn-sm btn-pg-primary w-100 mb-3 d-none" data-pg-install-trigger>
+        <i class="bi bi-download"></i> Install App Now
+      </button>
+      <div class="small pg-muted" style="font-size:0.78rem;">
+        <div class="mb-2"><strong class="text-white">Android (Chrome):</strong> Tap <strong>⋮</strong> menu &rarr; <strong>Install app</strong> / <strong>Add to Home screen</strong>.</div>
+        <div><strong class="text-white">iPhone (Safari):</strong> Tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong>.</div>
+      </div>
+    </div>
+
+    <div class="pg-glass p-4">
+      <h6 class="text-white mb-2"><i class="bi bi-box-arrow-right text-info me-2"></i>Session Control</h6>
+      <p class="small pg-muted mb-3">Signed in as <strong>@{{ current_user.username }}</strong>. Last login: <span class="pg-mono">{{ current_user.last_login_at or 'Current' }}</span>.</p>
+      <form method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-pg-outline w-100"><i class="bi bi-box-arrow-right"></i> Sign Out Now</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

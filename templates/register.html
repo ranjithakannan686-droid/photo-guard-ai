@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block particles %}<canvas id="pg-particle-canvas" aria-hidden="true"></canvas>{% endblock %}
+
+{% block shell %}
+<div class="pg-auth-wrapper">
+  <div class="container" style="max-width: 1020px;">
+    <div class="pg-auth-card row g-0">
+      <div class="col-lg-5 pg-auth-visual d-flex flex-column justify-content-between">
+        <div>
+          <a href="{{ url_for('landing') }}" class="pg-brand mb-4">
+            <img src="{{ url_for('static', filename='images/favicon.svg') }}" alt="PHOTO GUARD AI" class="pg-brand-icon">
+            <span class="pg-brand-text">
+              <span class="pg-brand-title">PHOTO GUARD <span class="pg-text-gradient">AI</span></span>
+              <span class="pg-brand-sub">Create Secure Vault</span>
+            </span>
+          </a>
+          <h2 class="h3 mt-3 mb-3">Protect Your Images With <span class="pg-text-gradient">AI Precision</span></h2>
+          <p class="small pg-muted mb-4">
+            Register to receive a dedicated, isolated storage workspace with perceptual hashing, ORB feature matching, alert management, and PDF forensic reporting.
+          </p>
+
+          <ul class="list-unstyled small pg-muted d-flex flex-column gap-2">
+            <li><i class="bi bi-check-circle-fill text-info me-2"></i>Private per-user Reference &amp; Upload folders</li>
+            <li><i class="bi bi-check-circle-fill text-info me-2"></i>Real OpenCV &amp; ImageHash similarity engine</li>
+            <li><i class="bi bi-check-circle-fill text-info me-2"></i>Authorized API website &amp; social connectors</li>
+            <li><i class="bi bi-check-circle-fill text-info me-2"></i>Downloadable ReportLab PDF reports</li>
+          </ul>
+        </div>
+
+        <div class="small pg-muted border-top border-secondary border-opacity-25 pt-3">
+          <i class="bi bi-info-circle text-warning me-1"></i>
+          Similarity scores are algorithmic estimates and never replace human verification.
+        </div>
+      </div>
+
+      <div class="col-lg-7 pg-auth-form-pane">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <h3 class="mb-1">Create Account</h3>
+            <p class="small pg-muted mb-0">Start protecting your personal photographs.</p>
+          </div>
+          <a href="{{ url_for('landing') }}" class="small pg-muted"><i class="bi bi-arrow-left me-1"></i>Home</a>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label for="full_name" class="form-label">Full Name *</label>
+              <div class="pg-input-group">
+                <i class="bi bi-person pg-input-icon"></i>
+                <input type="text" class="form-control" id="full_name" name="full_name" value="{{ form_data.get('full_name', '') }}" placeholder="Alex Rivera" required>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <label for="username" class="form-label">Username *</label>
+              <div class="pg-input-group">
+                <i class="bi bi-at pg-input-icon"></i>
+                <input type="text" class="form-control" id="username" name="username" value="{{ form_data.get('username', '') }}" placeholder="alex_rivera" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-7">
+              <label for="email" class="form-label">Email Address *</label>
+              <div class="pg-input-group">
+                <i class="bi bi-envelope pg-input-icon"></i>
+                <input type="email" class="form-control" id="email" name="email" value="{{ form_data.get('email', '') }}" placeholder="alex@example.com" required>
+              </div>
+            </div>
+            <div class="col-sm-5">
+              <label for="organization" class="form-label">Organization <span class="pg-muted">(optional)</span></label>
+              <input type="text" class="form-control" id="organization" name="organization" value="{{ form_data.get('organization', '') }}" placeholder="Studio / College">
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label for="password" class="form-label">Password *</label>
+              <div class="pg-input-group">
+                <i class="bi bi-lock pg-input-icon"></i>
+                <input type="password" class="form-control pe-5" id="password" name="password" placeholder="Min 8 chars, Aa1" required>
+                <button type="button" class="pg-pw-toggle" data-pw-toggle="password" aria-label="Show password"><i class="bi bi-eye"></i></button>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <label for="confirm_password" class="form-label">Confirm Password *</label>
+              <div class="pg-input-group">
+                <i class="bi bi-lock-fill pg-input-icon"></i>
+                <input type="password" class="form-control pe-5" id="confirm_password" name="confirm_password" placeholder="Repeat password" required>
+                <button type="button" class="pg-pw-toggle" data-pw-toggle="confirm_password" aria-label="Show password"><i class="bi bi-eye"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="small pg-muted mb-3">
+            <i class="bi bi-shield-check text-info me-1"></i>Must be at least 8 characters with uppercase, lowercase, and a number.
+          </div>
+
+          <div class="form-check mb-4">
+            <input class="form-check-input" type="checkbox" id="accept_terms" name="accept_terms" required>
+            <label class="form-check-label small pg-muted" for="accept_terms">
+              I agree to upload only images I own or have permission to monitor, and understand similarity scores require manual verification.
+            </label>
+          </div>
+
+          <button type="submit" class="btn-pg-primary w-100 py-3 mb-3">
+            <i class="bi bi-shield-plus"></i> Create My Secure Account
+          </button>
+        </form>
+
+        <div class="text-center small pg-muted pt-2 border-top border-secondary border-opacity-25">
+          Already have an account?
+          <a href="{{ url_for('auth.login') }}" class="fw-semibold ms-1">Sign in here</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

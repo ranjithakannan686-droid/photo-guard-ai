@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: photo-guard-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    envVars:
+      - key: HTTPS_ENABLED
+        value: "1"
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: ENABLE_SCHEDULER
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PHOTO_GUARD_ENCRYPTION_KEY
+        generateValue: true

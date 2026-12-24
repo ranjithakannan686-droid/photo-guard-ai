@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#040814">
+  <title>Offline — PHOTO GUARD AI</title>
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .offline-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .offline-card {
+      max-width: 440px;
+      width: 100%;
+      padding: 2.5rem 2rem;
+      text-align: center;
+    }
+    .offline-logo {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 1.25rem;
+      display: block;
+      filter: drop-shadow(0 0 18px rgba(0, 212, 255, 0.35));
+    }
+  </style>
+</head>
+<body>
+  <div class="pg-cyber-bg" aria-hidden="true"></div>
+  <div class="pg-cyber-grid" aria-hidden="true"></div>
+  <div class="offline-wrap">
+    <div class="pg-glass offline-card">
+      <img src="/static/images/icon-192.png" alt="PHOTO GUARD AI" class="offline-logo" style="border-radius:16px;">
+      <h2 style="margin:0 0 0.6rem;font-size:1.5rem;">You Are Offline</h2>
+      <p class="pg-muted" style="font-size:0.92rem;margin:0 0 1.5rem;">
+        PHOTO GUARD AI requires an active connection to securely run AI image matching and access your isolated vault. Private photos are never cached offline for security.
+      </p>
+      <button type="button" class="btn-pg-primary" onclick="window.location.reload()" style="width:100%;cursor:pointer;">
+        Retry Connection
+      </button>
+    </div>
+  </div>
+</body>
+</html>

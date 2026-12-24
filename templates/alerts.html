@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Alerts & Notifications{% endblock %}
+{% block page_title %}Alerts &amp; Notifications{% endblock %}
+{% block page_subtitle %}Review possible image matches, update verification workflow status &amp; manage notes{% endblock %}
+
+{% block content %}
+<!-- Alert Summary KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="pg-stat-card" style="--pg-accent-bar:linear-gradient(90deg,#f43f5e,#ec4899);">
+      <span class="pg-stat-label">New Alerts</span>
+      <div class="pg-stat-value text-danger">{{ counts.new }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="pg-stat-card" style="--pg-accent-bar:linear-gradient(90deg,#3b82f6,#00d4ff);">
+      <span class="pg-stat-label">Under Review</span>
+      <div class="pg-stat-value text-info">{{ counts.review }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="pg-stat-card" style="--pg-accent-bar:linear-gradient(90deg,#10b981,#34d399);">
+      <span class="pg-stat-label">Verified Match</span>
+      <div class="pg-stat-value text-success">{{ counts.verified }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="pg-stat-card" style="--pg-accent-bar:linear-gradient(90deg,#7c3aed,#a855f7);">
+      <span class="pg-stat-label">Unread Total</span>
+      <div class="pg-stat-value">{{ counts.unread }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters & Bulk Actions -->
+<div class="pg-glass p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <form method="GET" action="{{ url_for('alerts') }}" class="d-flex flex-wrap gap-2 align-items-center m-0">
+    <select name="status" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Statuses</option>
+      {% for st in valid_statuses %}
+      <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <select name="type" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Types</option>
+      <option value="match" {% if type_filter == 'match' %}selected{% endif %}>Match Alerts</option>
+      <option value="system" {% if type_filter == 'system' %}selected{% endif %}>System Notices</option>
+      <option value="monitoring" {% if type_filter == 'monitoring' %}selected{% endif %}>Monitoring</option>
+    </select>
+    <button type="submit" class="btn btn-sm btn-pg-outline"><i class="bi bi-funnel"></i> Filter</button>
+    {% if status_filter or type_filter %}
+    <a href="{{ url_for('alerts') }}" class="btn btn-sm btn-pg-ghost">Reset</a>
+    {% endif %}
+  </form>
+
+  {% if counts.unread > 0 %}
+  <form method="POST" action="{{ url_for('mark_all_alerts_read') }}" class="m-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-pg-outline"><i class="bi bi-check2-all"></i> Mark All Read</button>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Alerts List -->
+{% if alerts %}
+<div class="d-flex flex-column gap-3">
+  {% for a in alerts %}
+  <div class="pg-glass p-3 p-md-4 {% if not a.is_read %}border-info border-opacity-50{% endif %}">
+    <div class="row g-3 align-items-start">
+      {% if a.alert_type == 'match' and (a.det_ref_id or a.det_up_id or a.det_disc_path) %}
+      <div class="col-md-3">
+        <div class="row g-2">
+          <div class="col-6">
+            <div class="rounded-3 overflow-hidden bg-black border border-info border-opacity-25" style="aspect-ratio:4/3;">
+              {% if a.det_ref_id %}
+              <img src="{{ url_for('media_reference', image_id=a.det_ref_id) }}" class="w-100 h-100 object-fit-cover" alt="Ref">
+              {% endif %}
+            </div>
+            <div class="text-center pg-muted" style="font-size:0.68rem;">Reference</div>
+          </div>
+          <div class="col-6">
+            <div class="rounded-3 overflow-hidden bg-black border border-secondary border-opacity-25" style="aspect-ratio:4/3;">
+              {% if a.det_up_id %}
+              <img src="{{ url_for('media_upload', image_id=a.det_up_id) }}" class="w-100 h-100 object-fit-cover" alt="Detected">
+              {% elif a.det_disc_path %}
+              <img src="{{ url_for('media_discovered', result_id=a.detection_result_id) }}" class="w-100 h-100 object-fit-cover" alt="Discovered">
+              {% endif %}
+            </div>
+            <div class="text-center pg-muted" style="font-size:0.68rem;">Detected</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="{% if a.alert_type == 'match' and (a.det_ref_id or a.det_up_id or a.det_disc_path) %}col-md-9{% else %}col-12{% endif %}">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="pg-mono small text-info">{{ a.alert_uid }}</span>
+            <span class="pg-badge {{ a.verification_status|status_badge }}">{{ a.verification_status }}</span>
+            {% if a.similarity_score is not none %}
+            <span class="pg-badge {{ (a.classification or 'Possible Match')|classification_badge }}">{{ '%.1f'|format(a.similarity_score) }}% Match Estimate</span>
+            {% endif %}
+            {% if a.email_sent %}<span class="pg-badge status-resolved"><i class="bi bi-envelope-check"></i> Email Sent</span>{% endif %}
+            {% if not a.is_read %}<span class="pg-badge status-new">Unread</span>{% endif %}
+          </div>
+          <span class="small pg-mono pg-muted">{{ a.created_at }} UTC</span>
+        </div>
+
+        <h6 class="text-white mb-1">{{ a.title }}</h6>
+        <p class="small pg-muted mb-2">{{ a.message }}</p>
+
+        <div class="small pg-muted mb-3">
+          <i class="bi bi-hdd-network me-1"></i>Platform: <strong class="text-light">{{ a.platform_name }}</strong>
+          {% if a.source_url %}
+          · <a href="{{ a.source_url }}" target="_blank" rel="noopener noreferrer">{{ a.source_url|short_url(55) }} <i class="bi bi-box-arrow-up-right"></i></a>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          {% if a.detection_result_id %}
+          <a href="{{ url_for('view_result', result_id=a.detection_result_id) }}" class="btn btn-sm btn-pg-outline"><i class="bi bi-zoom-in"></i> Inspect Match</a>
+          {% endif %}
+
+          {% if a.alert_type == 'match' %}
+          <form method="POST" action="{{ url_for('change_alert_status', alert_id=a.id) }}" class="d-flex flex-wrap gap-2 align-items-center m-0 flex-grow-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="verification_status" class="form-select form-select-sm" style="width:auto;">
+              {% for st in valid_statuses %}
+              <option value="{{ st }}" {% if a.verification_status == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="reviewer_notes" class="form-control form-control-sm" style="max-width:240px;" value="{{ a.reviewer_notes or '' }}" placeholder="Optional review notes...">
+            <button type="submit" class="btn btn-sm btn-pg-primary"><i class="bi bi-check2"></i> Update</button>
+          </form>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('delete_alert', alert_id=a.id) }}" class="m-0 ms-auto" data-confirm="Delete alert {{ a.alert_uid }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-pg-danger py-1 px-2" title="Delete alert"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="pg-glass pg-empty-state">
+  <div class="pg-empty-icon"><i class="bi bi-check2-circle"></i></div>
+  <h5>No Matching Alerts</h5>
+  <p class="small pg-muted mb-0">When a scan discovers a possible match above your alert threshold ({{ '%.0f'|format(current_user.alert_threshold) }}%), a deduplicated alert will appear here for manual review.</p>
+</div>
+{% endif %}
+{% endblock %}

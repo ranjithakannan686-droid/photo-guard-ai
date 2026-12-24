@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}Your Photos. Your Privacy. Your Control.{% endblock %}
+{% block particles %}<canvas id="pg-particle-canvas" aria-hidden="true"></canvas>{% endblock %}
+
+{% block shell %}
+<!-- Top Navigation -->
+<nav class="navbar navbar-expand-lg fixed-top pg-landing-nav">
+  <div class="container">
+    <a class="pg-brand" href="{{ url_for('landing') }}">
+      <img src="{{ url_for('static', filename='images/favicon.svg') }}" alt="PHOTO GUARD AI" class="pg-brand-icon">
+      <span class="pg-brand-text">
+        <span class="pg-brand-title">PHOTO GUARD <span class="pg-text-gradient">AI</span></span>
+        <span class="pg-brand-sub">Visual Privacy Defense</span>
+      </span>
+    </a>
+
+    <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#pgLandingNav" aria-label="Toggle navigation">
+      <i class="bi bi-list fs-3"></i>
+    </button>
+
+    <div class="collapse navbar-collapse" id="pgLandingNav">
+      <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="#how-it-works">How It Works</a></li>
+        <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="#privacy">Privacy Protection</a></li>
+        <li class="nav-item"><a class="nav-link" href="#technology">Technology</a></li>
+      </ul>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn-pg-outline d-none" data-pg-install-trigger><i class="bi bi-phone"></i> Install App</button>
+        {% if current_user.is_authenticated %}
+        <a href="{{ url_for('dashboard') }}" class="btn-pg-primary"><i class="bi bi-grid-1x2"></i> Open Dashboard</a>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn-pg-outline"><i class="bi bi-box-arrow-in-right"></i> Login</a>
+        <a href="{{ url_for('auth.register') }}" class="btn-pg-primary"><i class="bi bi-shield-plus"></i> Get Started</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section class="pg-hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <div class="pg-hero-pill">
+          <span class="pg-pulse-dot"></span>
+          <span>AI-POWERED IMAGE PROTECTION PLATFORM</span>
+        </div>
+        <h1 class="pg-hero-title">
+          Your Photos.<br>
+          <span class="pg-text-gradient">Your Privacy.</span><br>
+          Your Control.
+        </h1>
+        <p class="pg-hero-subtitle">
+          AI-powered photo monitoring that helps identify possible unauthorized reuse of your personal images.
+        </p>
+
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ url_for('auth.register') }}" class="btn-pg-primary px-4 py-3">
+            <i class="bi bi-rocket-takeoff-fill"></i> Get Started
+          </a>
+          <a href="#features" class="btn-pg-outline px-4 py-3">
+            <i class="bi bi-stars"></i> Explore Features
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn-pg-outline px-4 py-3">
+            <i class="bi bi-lock-fill"></i> Login
+          </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-4 pt-2 small pg-muted">
+          <span><i class="bi bi-check2-circle text-info me-1"></i>pHash + dHash + ORB Matching</span>
+          <span><i class="bi bi-check2-circle text-info me-1"></i>Authorized API Monitoring</span>
+          <span><i class="bi bi-check2-circle text-info me-1"></i>PDF Forensic Reports</span>
+        </div>
+      </div>
+
+      <!-- Bespoke Vector AI Image Detection Illustration -->
+      <div class="col-lg-6">
+        <div class="position-relative pt-3 pb-3">
+          <div class="pg-floating-chip chip-top d-none d-sm-flex align-items-center gap-2">
+            <span class="pg-pulse-dot" style="background:#10b981;box-shadow:0 0 10px #10b981;"></span>
+            <div>
+              <div class="fw-bold text-white" style="font-size:0.74rem;">ORB Keypoints Verified</div>
+              <div class="pg-mono text-info" style="font-size:0.68rem;">RANSAC · pHash · dHash</div>
+            </div>
+          </div>
+
+          <div class="pg-hero-stage">
+            <div class="pg-hero-stage-inner">
+              <div class="pg-scan-beam" aria-hidden="true"></div>
+
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <i class="bi bi-shield-shaded text-info flex-shrink-0"></i>
+                  <span class="pg-mono text-white text-truncate" style="font-size:0.74rem;font-weight:600;">AI_MATCH_PIPELINE // LIVE</span>
+                </div>
+                <span class="badge rounded-pill bg-info bg-opacity-10 text-info border border-info border-opacity-25 flex-shrink-0" style="font-size:0.66rem;">DEMO VISUAL</span>
+              </div>
+
+              <!-- Crisp Vector AI Keypoint Matching Visualization -->
+              <svg viewBox="0 0 540 270" class="w-100 h-auto rounded-3" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI image matching visualization comparing reference and candidate images">
+                <defs>
+                  <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0d1b3e"/>
+                    <stop offset="100%" stop-color="#14133a"/>
+                  </linearGradient>
+                  <linearGradient id="mountainA" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#00d4ff" stop-opacity="0.75"/>
+                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.25"/>
+                  </linearGradient>
+                  <linearGradient id="mountainB" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.75"/>
+                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.25"/>
+                  </linearGradient>
+                  <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#00d4ff"/>
+                    <stop offset="100%" stop-color="#a855f7"/>
+                  </linearGradient>
+                </defs>
+
+                <rect width="540" height="270" rx="14" fill="#050b1d"/>
+                <!-- Subtle grid -->
+                <g stroke="rgba(96,165,250,0.08)" stroke-width="1">
+                  <line x1="0" y1="68" x2="540" y2="68"/><line x1="0" y1="135" x2="540" y2="135"/><line x1="0" y1="202" x2="540" y2="202"/>
+                  <line x1="135" y1="0" x2="135" y2="270"/><line x1="270" y1="0" x2="270" y2="270"/><line x1="405" y1="0" x2="405" y2="270"/>
+                </g>
+
+                <!-- Left Reference Photo Frame -->
+                <rect x="26" y="34" width="188" height="168" rx="12" fill="url(#cardBg)" stroke="#00d4ff" stroke-width="1.6" stroke-opacity="0.75"/>
+                <circle cx="80" cy="86" r="18" fill="#00d4ff" fill-opacity="0.22" stroke="#00d4ff" stroke-width="1.5"/>
+                <path d="M36 184 L92 118 L132 152 L168 106 L204 184 Z" fill="url(#mountainA)"/>
+                <text x="38" y="54" fill="#7ee7ff" font-size="10" font-family="monospace" font-weight="bold">ORIGINAL REF</text>
+
+                <!-- Right Candidate Photo Frame -->
+                <rect x="326" y="34" width="188" height="168" rx="12" fill="url(#cardBg)" stroke="#a855f7" stroke-width="1.6" stroke-opacity="0.75"/>
+                <circle cx="386" cy="92" r="16" fill="#a855f7" fill-opacity="0.22" stroke="#a855f7" stroke-width="1.5"/>
+                <path d="M336 184 L394 126 L432 156 L466 112 L504 184 Z" fill="url(#mountainB)"/>
+                <text x="338" y="54" fill="#d8b4fe" font-size="10" font-family="monospace" font-weight="bold">CANDIDATE IMAGE</text>
+
+                <!-- ORB Keypoint Connector Lines -->
+                <g stroke="url(#lineGrad)" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.88">
+                  <line x1="80" y1="86" x2="386" y2="92"/>
+                  <line x1="92" y1="118" x2="394" y2="126"/>
+                  <line x1="168" y1="106" x2="466" y2="112"/>
+                  <line x1="132" y1="152" x2="432" y2="156"/>
+                  <line x1="68" y1="146" x2="368" y2="150"/>
+                </g>
+
+                <!-- Center Shield Node -->
+                <circle cx="270" cy="118" r="24" fill="#091536" stroke="url(#lineGrad)" stroke-width="2.2"/>
+                <path d="M270 105 L281 110 V119 C281 126 276 131 270 133 C264 131 259 126 259 119 V110 Z" fill="rgba(0,212,255,0.2)" stroke="#00d4ff" stroke-width="1.6"/>
+                <circle cx="270" cy="118" r="3.2" fill="#a855f7"/>
+
+                <!-- Keypoints -->
+                <g fill="#00d4ff">
+                  <circle cx="80" cy="86" r="4"/><circle cx="92" cy="118" r="4"/><circle cx="168" cy="106" r="4"/><circle cx="132" cy="152" r="3.5"/><circle cx="68" cy="146" r="3.5"/>
+                </g>
+                <g fill="#a855f7">
+                  <circle cx="386" cy="92" r="4"/><circle cx="394" cy="126" r="4"/><circle cx="466" cy="112" r="4"/><circle cx="432" cy="156" r="3.5"/><circle cx="368" cy="150" r="3.5"/>
+                </g>
+
+                <!-- Bottom Telemetry Bars -->
+                <rect x="26" y="218" width="488" height="36" rx="10" fill="rgba(12,24,54,0.9)" stroke="rgba(96,165,250,0.24)"/>
+                <text x="42" y="240" fill="#94a3b8" font-size="10" font-family="monospace">pHash</text>
+                <rect x="82" y="232" width="90" height="7" rx="3.5" fill="rgba(255,255,255,0.1)"/>
+                <rect x="82" y="232" width="76" height="7" rx="3.5" fill="#00d4ff"/>
+                <text x="195" y="240" fill="#94a3b8" font-size="10" font-family="monospace">dHash</text>
+                <rect x="235" y="232" width="90" height="7" rx="3.5" fill="rgba(255,255,255,0.1)"/>
+                <rect x="235" y="232" width="70" height="7" rx="3.5" fill="#3b82f6"/>
+                <text x="348" y="240" fill="#94a3b8" font-size="10" font-family="monospace">ORB</text>
+                <rect x="378" y="232" width="118" height="7" rx="3.5" fill="rgba(255,255,255,0.1)"/>
+                <rect x="378" y="232" width="96" height="7" rx="3.5" fill="#a855f7"/>
+              </svg>
+
+              <div class="row g-2 mt-3">
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-black bg-opacity-25 border border-secondary border-opacity-25 text-center">
+                    <div class="small pg-muted" style="font-size:0.7rem;">Perceptual Hash</div>
+                    <div class="fw-bold text-info pg-mono small">64-bit DCT</div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-black bg-opacity-25 border border-secondary border-opacity-25 text-center">
+                    <div class="small pg-muted" style="font-size:0.7rem;">Local Features</div>
+                    <div class="fw-bold text-white pg-mono small">1000 ORB kp</div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-black bg-opacity-25 border border-secondary border-opacity-25 text-center">
+                    <div class="small pg-muted" style="font-size:0.7rem;">Evidence Output</div>
+                    <div class="fw-bold pg-text-purple-gradient pg-mono small">PDF Report</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pg-floating-chip chip-bottom d-none d-sm-flex align-items-center gap-2">
+            <i class="bi bi-shield-lock-fill text-info fs-5"></i>
+            <div>
+              <div class="fw-bold text-white" style="font-size:0.74rem;">Per-User Vault Isolation</div>
+              <div class="pg-muted" style="font-size:0.68rem;">Zero cross-account data sharing</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="pg-section" id="how-it-works">
+  <div class="container">
+    <div class="text-center mx-auto mb-5 pg-reveal" style="max-width:680px;">
+      <span class="pg-section-kicker">Intelligent Workflow</span>
+      <h2 class="pg-section-title">How PHOTO GUARD AI Works</h2>
+      <p class="pg-muted mb-0">From registering your original images to generating downloadable verification reports in four transparent steps.</p>
+    </div>
+
+    <div class="row g-4">
+      {% set steps = [
+        ('01', 'bi-shield-lock', 'Register Reference Photos', 'Upload your original photographs into your isolated account vault. Each image is fingerprinted using SHA-256, pHash, dHash, and ORB descriptors.'),
+        ('02', 'bi-cloud-upload', 'Upload or Connect Sources', 'Drag and drop candidate images or configure authorized website APIs and official social media connectors with encrypted credentials.'),
+        ('03', 'bi-cpu', 'Run AI Similarity Analysis', 'Our computer vision pipeline compares images beyond pixel equality—catching resized, compressed, slightly cropped, or contrast-shifted copies.'),
+        ('04', 'bi-file-earmark-pdf', 'Verify Alerts & Export PDF', 'Review side-by-side keypoint evidence, classify alerts manually (Verified Match, False Positive, Resolved), and export branded PDF reports.')
+      ] %}
+      {% for num, icon, title, desc in steps %}
+      <div class="col-md-6 col-lg-3 pg-reveal">
+        <div class="pg-glass pg-glass-hover p-4 h-100">
+          <span class="pg-step-num">STEP {{ num }}</span>
+          <div class="pg-feature-icon d-flex"><i class="bi {{ icon }}"></i></div>
+          <h5 class="mb-2">{{ title }}</h5>
+          <p class="small pg-muted mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Key Features -->
+<section class="pg-section" id="features">
+  <div class="container">
+    <div class="text-center mx-auto mb-5 pg-reveal" style="max-width:700px;">
+      <span class="pg-section-kicker">Core Capabilities</span>
+      <h2 class="pg-section-title">Built Like a Commercial Security Platform</h2>
+      <p class="pg-muted mb-0">Every module connects directly to real computer vision pipelines and live SQLite analytics—with honest integration transparency.</p>
+    </div>
+
+    <div class="row g-4">
+      {% set feats = [
+        ('bi-layers-half', 'Multi-Algorithm Matching', 'Combines Perceptual Hashing (pHash), Difference Hashing (dHash), CLAHE-enhanced ORB keypoint matching, RANSAC homography checks, and HSV color correlation.'),
+        ('bi-globe2', 'Authorized Web Monitoring', 'Integration-ready connectors for Google Custom Search, Bing Image Search, SerpApi, authorized JSON feeds, and robots.txt-compliant public pages.'),
+        ('bi-share', 'Official Social API Hub', 'Transparent configuration panels for Instagram, Facebook, YouTube, Pinterest, and X API v2—clearly reporting Integration Not Configured or Access Unavailable.'),
+        ('bi-bell-fill', 'Instant Deduplicated Alerts', 'Real-time in-app alerts, optional SMTP emails, severity tiers, duplicate-alert prevention, and manual verification workflow statuses.'),
+        ('bi-arrow-repeat', 'APScheduler Automation', 'Configure background monitoring schedules, pause or resume anytime, and inspect transparent execution logs without fake scans.'),
+        ('bi-bar-chart-line-fill', 'Live Analytics & PDF Reports', 'Interactive Chart.js dashboards derived from live SQLite records plus professional ReportLab PDF reports with embedded comparison visuals.')
+      ] %}
+      {% for icon, title, desc in feats %}
+      <div class="col-md-6 col-lg-4 pg-reveal">
+        <div class="pg-glass pg-glass-hover p-4 h-100">
+          <div class="pg-feature-icon"><i class="bi {{ icon }}"></i></div>
+          <h5 class="mb-2">{{ title }}</h5>
+          <p class="small pg-muted mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Privacy Protection Section -->
+<section class="pg-section" id="privacy">
+  <div class="container">
+    <div class="pg-glass p-4 p-lg-5 pg-reveal">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <span class="pg-section-kicker">Responsible Security Architecture</span>
+          <h2 class="pg-section-title">Privacy First. Evidence Honesty Always.</h2>
+          <p class="pg-muted mb-4">
+            PHOTO GUARD AI is engineered around strict data isolation, encrypted secrets, and ethical monitoring—never bypassing authentication, scraping private profiles, or making unsupported claims.
+          </p>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="d-flex gap-3">
+                <i class="bi bi-lock-fill text-info fs-5 mt-1"></i>
+                <div>
+                  <h6 class="mb-1">Isolated File Storage</h6>
+                  <p class="small pg-muted mb-0">Images are never placed in public static folders; every media request verifies ownership.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex gap-3">
+                <i class="bi bi-key-fill text-info fs-5 mt-1"></i>
+                <div>
+                  <h6 class="mb-1">Encrypted API Credentials</h6>
+                  <p class="small pg-muted mb-0">Fernet symmetric encryption protects API keys and OAuth tokens at rest in SQLite.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex gap-3">
+                <i class="bi bi-shield-check text-info fs-5 mt-1"></i>
+                <div>
+                  <h6 class="mb-1">CSRF, SSRF &amp; Upload Guards</h6>
+                  <p class="small pg-muted mb-0">Strict Pillow image verification, UUID filenames, private-IP SSRF blocking, and parameterized SQL.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex gap-3">
+                <i class="bi bi-person-check-fill text-info fs-5 mt-1"></i>
+                <div>
+                  <h6 class="mb-1">Human-in-the-Loop Review</h6>
+                  <p class="small pg-muted mb-0">Similarity percentages are labeled clearly as algorithmic estimates requiring manual verification.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="p-4 rounded-4 bg-black bg-opacity-40 border border-info border-opacity-25">
+            <div class="small pg-mono text-info mb-3"><i class="bi bi-terminal me-2"></i>SECURITY_POSTURE.JSON</div>
+            <pre class="pg-mono small mb-0 text-light" style="white-space:pre-wrap;line-height:1.7;">{
+  <span class="text-info">"password_hashing"</span>: <span class="text-success">"Werkzeug scrypt"</span>,
+  <span class="text-info">"csrf_protection"</span>: <span class="text-success">"Flask-WTF Enabled"</span>,
+  <span class="text-info">"sql_queries"</span>: <span class="text-success">"100% Parameterized"</span>,
+  <span class="text-info">"api_key_storage"</span>: <span class="text-success">"Fernet Encrypted"</span>,
+  <span class="text-info">"robots_txt_policy"</span>: <span class="text-success">"Respected"</span>,
+  <span class="text-info">"ssrf_ip_filter"</span>: <span class="text-success">"Active"</span>,
+  <span class="text-info">"account_isolation"</span>: <span class="text-success">"Strict Per-User"</span>
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Technology Section -->
+<section class="pg-section" id="technology">
+  <div class="container text-center pg-reveal">
+    <span class="pg-section-kicker">Engineering Stack</span>
+    <h2 class="pg-section-title mb-4">Powered by Proven Open-Source Technologies</h2>
+    <div class="d-flex flex-wrap justify-content-center gap-3 mx-auto" style="max-width:860px;">
+      {% set techs = [
+        ('bi-filetype-py', 'Python & Flask'),
+        ('bi-eye', 'OpenCV ORB + RANSAC'),
+        ('bi-fingerprint', 'ImageHash (pHash / dHash)'),
+        ('bi-image', 'Pillow'),
+        ('bi-database-lock', 'SQLite (WAL + FK)'),
+        ('bi-bootstrap', 'Bootstrap 5'),
+        ('bi-bar-chart-fill', 'Chart.js'),
+        ('bi-file-pdf', 'ReportLab PDF'),
+        ('bi-clock', 'APScheduler'),
+        ('bi-shield-lock', 'Flask-Login & Cryptography')
+      ] %}
+      {% for icon, name in techs %}
+      <span class="pg-tech-pill"><i class="bi {{ icon }} text-info"></i>{{ name }}</span>
+      {% endfor %}
+    </div>
+
+    <div class="mt-5 pt-3">
+      <div class="pg-glass p-4 p-md-5 d-inline-block w-100" style="max-width:780px;">
+        <h3 class="mb-2">Ready to Protect Your Visual Identity?</h3>
+        <p class="pg-muted mb-4">Create your private account and run your first multi-algorithm image comparison in under a minute.</p>
+        <div class="d-flex justify-content-center flex-wrap gap-3">
+          <a href="{{ url_for('auth.register') }}" class="btn-pg-primary px-4 py-3"><i class="bi bi-shield-plus"></i> Create Free Workspace</a>
+          <a href="{{ url_for('auth.login') }}" class="btn-pg-outline px-4 py-3"><i class="bi bi-box-arrow-in-right"></i> Sign In</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="pg-footer">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-md-5">
+        <a class="pg-brand mb-2" href="{{ url_for('landing') }}">
+          <img src="{{ url_for('static', filename='images/favicon.svg') }}" alt="PHOTO GUARD AI" class="pg-brand-icon" style="width:32px;height:32px;">
+          <span class="pg-brand-text">
+            <span class="pg-brand-title">PHOTO GUARD <span class="pg-text-gradient">AI</span></span>
+            <span class="pg-brand-sub">Unauthorized Photo Usage Alert System</span>
+          </span>
+        </a>
+        <p class="small mb-0 mt-2">
+          Similarity scores are algorithmic estimates for manual verification and do not constitute proof of ownership or unauthorized use.
+        </p>
+      </div>
+      <div class="col-md-4 text-md-center">
+        <div class="d-flex flex-wrap justify-content-md-center gap-3 small">
+          <a href="#how-it-works">How It Works</a>
+          <a href="#features">Features</a>
+          <a href="#privacy">Privacy</a>
+          <a href="{{ url_for('auth.login') }}">Login</a>
+          <a href="{{ url_for('auth.register') }}">Register</a>
+        </div>
+      </div>
+      <div class="col-md-3 text-md-end small">
+        &copy; {{ current_year }} PHOTO GUARD AI.<br>Authorized Monitoring Only.
+      </div>
+    </div>
+  </div>
+</footer>
+{% endblock %}

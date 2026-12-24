@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Security Dashboard{% endblock %}
+{% block page_subtitle %}Real-time overview derived strictly from your isolated SQLite workspace{% endblock %}
+
+{% block content %}
+<!-- Quick Action Bar -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Welcome, <span class="pg-text-gradient">{{ current_user.full_name.split()[0] }}</span></h4>
+    <p class="small pg-muted mb-0">
+      {% if stats.total_references == 0 %}
+      Start by uploading your original reference photographs so the AI matching engine can fingerprint them.
+      {% else %}
+      Protecting <strong>{{ stats.total_references }}</strong> reference photo{{ 's' if stats.total_references != 1 else '' }} across {{ stats.total_scans }} completed scan{{ 's' if stats.total_scans != 1 else '' }}.
+      {% endif %}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('reference_images') }}" class="btn btn-sm btn-pg-outline"><i class="bi bi-shield-plus"></i> Add Reference</a>
+    <a href="{{ url_for('upload_photos') }}" class="btn btn-sm btn-pg-outline"><i class="bi bi-cloud-arrow-up"></i> Upload Photos</a>
+    <a href="{{ url_for('detection') }}" class="btn btn-sm btn-pg-primary"><i class="bi bi-cpu"></i> Run AI Detection</a>
+    <a href="{{ url_for('reports') }}" class="btn btn-sm btn-pg-outline"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+<!-- 6 Core KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #00d4ff, #3b82f6);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Reference Photos</span>
+        <span class="pg-stat-icon bg-info bg-opacity-10 text-info"><i class="bi bi-shield-lock-fill"></i></span>
+      </div>
+      <div class="pg-stat-value">{{ stats.total_references }}</div>
+      <div class="small pg-muted mt-1">Registered originals</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #3b82f6, #6366f1);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Uploaded Photos</span>
+        <span class="pg-stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-images"></i></span>
+      </div>
+      <div class="pg-stat-value">{{ stats.total_uploads }}</div>
+      <div class="small pg-muted mt-1">Candidate test pool</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #6366f1, #a855f7);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Total Scans</span>
+        <span class="pg-stat-icon" style="background:rgba(124,58,237,0.16);color:#c084fc;"><i class="bi bi-cpu-fill"></i></span>
+      </div>
+      <div class="pg-stat-value">{{ stats.total_scans }}</div>
+      <div class="small pg-muted mt-1">Comparisons executed</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #f59e0b, #fbbf24);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Possible Matches</span>
+        <span class="pg-stat-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-diamond-fill"></i></span>
+      </div>
+      <div class="pg-stat-value">{{ stats.possible_matches }}</div>
+      <div class="small pg-muted mt-1">{{ stats.high_similarity }} high similarity</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #10b981, #06b6d4);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Online Monitoring</span>
+        <span class="pg-stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-radar"></i></span>
+      </div>
+      <div class="pg-stat-value" style="font-size:1.3rem;margin-top:0.85rem;">
+        {% if sched.monitoring_enabled and sched.configured_sources_count > 0 %}
+        <span class="text-success">Active</span>
+        {% elif sched.monitoring_enabled %}
+        <span class="text-warning">Standby</span>
+        {% else %}
+        <span class="pg-muted">Off</span>
+        {% endif %}
+      </div>
+      <div class="small pg-muted mt-1">{{ sched.configured_sources_count }} authorized source{{ 's' if sched.configured_sources_count != 1 else '' }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="pg-stat-card" style="--pg-accent-bar: linear-gradient(90deg, #f43f5e, #ec4899);">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="pg-stat-label">Unread Alerts</span>
+        <span class="pg-stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-bell-fill"></i></span>
+      </div>
+      <div class="pg-stat-value">{{ stats.unread_alerts }}</div>
+      <div class="small pg-muted mt-1">{{ stats.total_reports }} PDF report{{ 's' if stats.total_reports != 1 else '' }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-activity text-info"></i> Weekly Scan Activity (Last 7 Days)</h5>
+        <span class="small pg-muted">Live SQLite telemetry</span>
+      </div>
+      <div class="pg-card-body" style="height:290px;">
+        <canvas id="pgWeeklyChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-pie-chart-fill text-info"></i> Detection Statistics</h5>
+      </div>
+      <div class="pg-card-body" style="height:290px;">
+        <canvas id="pgClassificationChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Distribution + Latest Alerts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-bar-chart-fill" style="color:#a855f7;"></i> Similarity Score Distribution</h5>
+        <span class="small pg-muted">0% – 100% algorithmic estimate buckets</span>
+      </div>
+      <div class="pg-card-body" style="height:255px;">
+        <canvas id="pgDistributionChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-bell-fill text-warning"></i> Latest Notifications</h5>
+        <a href="{{ url_for('alerts') }}" class="small">Manage all <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="pg-card-body p-0">
+        {% if latest_alerts %}
+        <div class="list-group list-group-flush bg-transparent">
+          {% for a in latest_alerts %}
+          <a href="{{ url_for('alerts') }}" class="list-group-item list-group-item-action bg-transparent border-secondary border-opacity-10 px-3 py-3 text-light">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="min-w-0">
+                <div class="small fw-semibold text-truncate">
+                  {% if not a.is_read %}<span class="badge bg-danger rounded-circle p-1 me-1" style="width:7px;height:7px;">&nbsp;</span>{% endif %}
+                  {{ a.title }}
+                </div>
+                <div class="small pg-muted mt-1" style="font-size:0.75rem;">
+                  <span class="pg-mono">{{ a.alert_uid }}</span> · {{ a.platform_name }} · {{ a.created_at }}
+                </div>
+              </div>
+              <span class="pg-badge {{ a.verification_status|status_badge }}">{{ a.verification_status }}</span>
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="pg-empty-state py-4">
+          <div class="pg-empty-icon mb-2" style="width:52px;height:52px;font-size:1.3rem;"><i class="bi bi-bell-slash"></i></div>
+          <p class="small pg-muted mb-0">No notifications recorded yet.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Detection History -->
+<div class="pg-glass">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-clock-history text-info"></i> Recent Detection History</h5>
+    <a href="{{ url_for('history') }}" class="btn btn-sm btn-pg-outline">Full History <i class="bi bi-arrow-right"></i></a>
+  </div>
+
+  {% if recent_history %}
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Reference</th>
+          <th>Compared Image</th>
+          <th>Source</th>
+          <th>Similarity</th>
+          <th>Classification</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in recent_history %}
+        <tr>
+          <td class="pg-mono small text-info">{{ h.scan_uid }}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% if h.reference_image_id %}
+              <img src="{{ url_for('media_reference', image_id=h.reference_image_id) }}" class="pg-thumb-mini {% if current_user.privacy_blur_previews %}pg-blur-sensitive{% endif %}" alt="Ref">
+              {% endif %}
+              <span class="text-white small fw-medium text-truncate" style="max-width:150px;">{{ h.reference_image_label }}</span>
+            </div>
+          </td>
+          <td class="small text-truncate" style="max-width:160px;">{{ h.uploaded_image_label }}</td>
+          <td class="small pg-muted">{{ h.source_name }}</td>
+          <td>
+            <span class="fw-bold text-white">{{ '%.1f'|format(h.similarity_score) }}%</span>
+          </td>
+          <td><span class="pg-badge {{ h.classification|classification_badge }}">{{ h.classification }}</span></td>
+          <td><span class="pg-badge {{ h.verification_status|status_badge }}">{{ h.verification_status }}</span></td>
+          <td class="text-end">
+            <a href="{{ url_for('view_result', result_id=h.detection_result_id) }}" class="btn btn-sm btn-pg-outline py-1 px-2">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="pg-empty-state">
+    <div class="pg-empty-icon"><i class="bi bi-cpu"></i></div>
+    <h6 class="mb-2">No Detections Yet</h6>
+    <p class="small pg-muted mb-3">Upload a reference photo and a candidate photo, then run the AI Image Matching Engine to populate real statistics and charts.</p>
+    <a href="{{ url_for('detection') }}" class="btn btn-sm btn-pg-primary"><i class="bi bi-play-fill"></i> Launch AI Detection</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="pg-disclaimer-bar mt-3">
+  <i class="bi bi-info-circle-fill mt-1"></i>
+  <div><strong>Algorithmic Notice:</strong> Similarity scores are mathematical estimates produced by perceptual hashing and ORB feature matching. They do not prove copyright ownership or unauthorized usage; manual verification is always required.</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

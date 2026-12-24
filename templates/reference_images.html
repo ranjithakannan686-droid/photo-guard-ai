@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Reference Photos{% endblock %}
+{% block page_title %}Reference Photo Vault{% endblock %}
+{% block page_subtitle %}Register and protect original photographs stored separately from uploaded candidate images{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Upload Original Reference Photo Card -->
+  <div class="col-lg-4">
+    <div class="pg-glass sticky-lg-top" style="top:86px;">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-shield-plus text-info"></i> Register Reference Photo</h5>
+      </div>
+      <div class="pg-card-body">
+        <form method="POST" action="{{ url_for('reference_images') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label for="ref-images" class="form-label">Original Photograph(s) * <span class="pg-muted">(JPG, PNG, max 10 MB)</span></label>
+            <input type="file" class="form-control" id="ref-images" name="images" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple required>
+          </div>
+
+          <div class="mb-3">
+            <label for="ref-title" class="form-label">Title / Label</label>
+            <input type="text" class="form-control" id="ref-title" name="title" placeholder="e.g., Passport Portrait / Portfolio #1">
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label for="ref-category" class="form-label">Category</label>
+              <select class="form-select" id="ref-category" name="category">
+                <option value="Personal">Personal</option>
+                <option value="Portrait">Portrait</option>
+                <option value="Portfolio">Portfolio</option>
+                <option value="Product">Product</option>
+                <option value="Brand Asset">Brand Asset</option>
+                <option value="Event">Event</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label for="ref-tags" class="form-label">Search Tags</label>
+              <input type="text" class="form-control" id="ref-tags" name="tags" placeholder="portrait, beach">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="ref-desc" class="form-label">Description</label>
+            <textarea class="form-control" id="ref-desc" name="description" rows="2" placeholder="Optional context or ownership notes"></textarea>
+          </div>
+
+          <button type="submit" class="btn-pg-primary w-100 py-2">
+            <i class="bi bi-fingerprint"></i> Upload &amp; Fingerprint
+          </button>
+        </form>
+
+        <div class="mt-3 pt-3 border-top border-secondary border-opacity-25 small pg-muted">
+          <i class="bi bi-lock-fill text-info me-1"></i>
+          Stored inside your isolated vault folder (<code>reference_images/user_{{ current_user.id }}/</code>) — never exposed publicly.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gallery & Search -->
+  <div class="col-lg-8">
+    <div class="pg-glass p-3 mb-3">
+      <form method="GET" action="{{ url_for('reference_images') }}" class="row g-2 align-items-center">
+        <div class="col-sm-6">
+          <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search titles, tags, or descriptions...">
+        </div>
+        <div class="col-sm-4">
+          <select name="category" class="form-select form-select-sm">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if active_category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-2 d-grid">
+          <button type="submit" class="btn btn-sm btn-pg-outline"><i class="bi bi-funnel"></i> Filter</button>
+        </div>
+      </form>
+    </div>
+
+    {% if images %}
+    <div class="row g-3">
+      {% for img in images %}
+      <div class="col-sm-6 col-xl-4">
+        <div class="pg-photo-card">
+          <div class="pg-photo-thumb">
+            <img src="{{ url_for('media_reference', image_id=img.id) }}"
+                 alt="{{ img.title }}"
+                 class="{% if current_user.privacy_blur_previews %}pg-blur-sensitive{% endif %}"
+                 role="button"
+                 onclick="PG.openLightbox('{{ url_for('media_reference', image_id=img.id) }}', '{{ img.title|e }}')">
+            <span class="position-absolute top-0 start-0 m-2 pg-badge {% if img.is_protected %}badge-high{% else %}badge-low{% endif %}">
+              <i class="bi {% if img.is_protected %}bi-shield-check{% else %}bi-pause{% endif %}"></i>
+              {{ 'Protected' if img.is_protected else 'Paused' }}
+            </span>
+          </div>
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <h6 class="text-white mb-1 text-truncate">{{ img.title }}</h6>
+            <div class="small pg-muted mb-2">{{ img.category }} · {{ img.width }}×{{ img.height }} · {{ img.file_size|filesize }}</div>
+            {% if img.description %}
+            <p class="small pg-muted mb-2" style="font-size:0.78rem;">{{ img.description[:75] }}{% if img.description|length > 75 %}...{% endif %}</p>
+            {% endif %}
+            <div class="p-2 rounded-3 bg-black bg-opacity-25 border border-secondary border-opacity-25 mb-3 mt-auto">
+              <div class="d-flex justify-content-between pg-mono" style="font-size:0.68rem;">
+                <span class="pg-muted">pHash</span><span class="text-info">{{ img.phash }}</span>
+              </div>
+              <div class="d-flex justify-content-between pg-mono" style="font-size:0.68rem;">
+                <span class="pg-muted">ORB kp</span><span class="text-light">{{ img.orb_keypoint_count }}</span>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('detection', ref_id=img.id) }}" class="btn btn-sm btn-pg-outline flex-grow-1 py-1" title="Scan against uploads">
+                <i class="bi bi-cpu"></i> Scan
+              </a>
+              <button type="button" class="btn btn-sm btn-pg-ghost border border-secondary border-opacity-25 py-1 px-2" data-bs-toggle="modal" data-bs-target="#editRefModal{{ img.id }}" title="View & Edit Details">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="POST" action="{{ url_for('delete_reference_image', image_id=img.id) }}" data-confirm="Delete reference photo '{{ img.title }}'?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-pg-danger py-1 px-2" title="Delete"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail / Edit Modal -->
+      <div class="modal fade" id="editRefModal{{ img.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+          <div class="modal-content">
+            <form method="POST" action="{{ url_for('edit_reference_image', image_id=img.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="modal-header">
+                <h5 class="modal-title">Reference Details — {{ img.title }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="row g-3">
+                  <div class="col-md-5 text-center">
+                    <img src="{{ url_for('media_reference', image_id=img.id) }}" class="img-fluid rounded-3 border border-info border-opacity-25 mb-2" alt="{{ img.title }}">
+                    <div class="small pg-mono pg-muted text-start p-2 rounded-3 bg-black bg-opacity-30" style="font-size:0.7rem;word-break:break-all;">
+                      <div><strong class="text-info">SHA-256:</strong> {{ img.sha256_hash }}</div>
+                      <div><strong class="text-info">pHash:</strong> {{ img.phash }}</div>
+                      <div><strong class="text-info">dHash:</strong> {{ img.dhash }}</div>
+                      <div><strong class="text-info">Uploaded:</strong> {{ img.created_at }} UTC</div>
+                    </div>
+                  </div>
+                  <div class="col-md-7">
+                    <div class="mb-3">
+                      <label class="form-label">Title</label>
+                      <input type="text" class="form-control" name="title" value="{{ img.title }}" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                      <div class="col-6">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" name="category">
+                          {% for cat in ['Personal', 'Portrait', 'Portfolio', 'Product', 'Brand Asset', 'Event'] %}
+                          <option value="{{ cat }}" {% if img.category == cat %}selected{% endif %}>{{ cat }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label">Tags</label>
+                        <input type="text" class="form-control" name="tags" value="{{ img.tags }}">
+                      </div>
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label">Description</label>
+                      <textarea class="form-control" name="description" rows="3">{{ img.description }}</textarea>
+                    </div>
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" name="is_protected" id="prot{{ img.id }}" {% if img.is_protected %}checked{% endif %}>
+                      <label class="form-check-label small" for="prot{{ img.id }}">Include in automated &amp; online monitoring scans</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-pg-outline" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-sm btn-pg-primary">Save Changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="pg-glass pg-empty-state">
+      <div class="pg-empty-icon"><i class="bi bi-shield-lock"></i></div>
+      <h5>No Reference Photos Registered Yet</h5>
+      <p class="small pg-muted mb-0">Use the panel on the left to upload your original photographs and generate their perceptual hashes and ORB keypoint fingerprints.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

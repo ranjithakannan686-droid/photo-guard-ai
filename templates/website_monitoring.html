@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}Website Monitoring{% endblock %}
+{% block page_title %}Website Photo Monitoring{% endblock %}
+{% block page_subtitle %}Authorized API connectors, permitted public webpage checks &amp; background scheduler{% endblock %}
+
+{% block content %}
+<div class="pg-disclaimer-bar mb-4">
+  <i class="bi bi-shield-check mt-1"></i>
+  <div>
+    <strong>Authorized &amp; Ethical Monitoring Only:</strong> PHOTO GUARD AI only queries configured, authorized APIs and permitted public sources (respecting <code>robots.txt</code> and blocking private/internal IP ranges). It never bypasses authentication or claims to scan the entire internet.
+  </div>
+</div>
+
+<!-- APScheduler Control Panel -->
+<div class="pg-glass p-4 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-lg-5">
+      <div class="d-flex align-items-center gap-3">
+        <div class="pg-feature-icon mb-0" style="width:48px;height:48px;">
+          <i class="bi bi-arrow-repeat"></i>
+        </div>
+        <div>
+          <h5 class="mb-1">Automatic Monitoring Scheduler</h5>
+          <div class="small pg-muted">
+            APScheduler Engine:
+            {% if scheduler_alive %}<span class="text-success fw-semibold">Running</span>{% else %}<span class="text-warning fw-semibold">Paused</span>{% endif %}
+            · Authorized Active Sources: <strong class="text-white">{{ sched.configured_sources_count }}</strong>
+          </div>
+          <div class="small pg-muted mt-1" style="font-size:0.75rem;">
+            Last Scan: <span class="pg-mono text-light">{{ sched.last_scan_at or 'Never' }}</span>
+            {% if sched.next_scan_at %} · Next Due: <span class="pg-mono text-info">{{ sched.next_scan_at }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="d-flex flex-wrap justify-content-lg-end align-items-center gap-2">
+        <form method="POST" action="{{ url_for('update_scheduler') }}" class="d-flex flex-wrap align-items-center gap-2 m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="save">
+          <div class="form-check form-switch mb-0 me-2">
+            <input class="form-check-input" type="checkbox" id="sched-toggle" name="monitoring_enabled" {% if sched.monitoring_enabled %}checked{% endif %}>
+            <label class="form-check-label small fw-semibold text-white" for="sched-toggle">Enable Auto-Monitor</label>
+          </div>
+          <select name="monitoring_frequency_minutes" class="form-select form-select-sm" style="width:auto;">
+            {% for mins, label in [(15, 'Every 15 min'), (30, 'Every 30 min'), (60, 'Hourly'), (180, 'Every 3 hrs'), (360, 'Every 6 hrs'), (720, 'Every 12 hrs'), (1440, 'Daily')] %}
+            <option value="{{ mins }}" {% if sched.frequency_minutes == mins %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-pg-outline"><i class="bi bi-save"></i> Save Schedule</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('update_scheduler') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="run_now">
+          <button type="submit" class="btn btn-sm btn-pg-primary"><i class="bi bi-play-fill"></i> Run Cycle Now</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Add Monitoring Source Form -->
+  <div class="col-lg-5">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-plus-circle text-info"></i> Add Authorized Website Source</h5>
+      </div>
+      <div class="pg-card-body">
+        <form method="POST" action="{{ url_for('website_monitoring') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="add_source">
+
+          <div class="mb-3">
+            <label class="form-label">Source Display Name *</label>
+            <input type="text" class="form-control" name="name" placeholder="e.g., Portfolio Gallery Monitor" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Connector Type *</label>
+            <select class="form-select" name="source_type" id="pg-source-type" required>
+              {% for spec in catalog %}
+              <option value="{{ spec.type }}"
+                      data-key="{{ '1' if spec.requires_key else '0' }}"
+                      data-cx="{{ '1' if spec.requires_cx else '0' }}"
+                      data-url="{{ '1' if spec.requires_target_url else '0' }}">
+                {{ spec.name }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3" id="pg-field-url">
+            <label class="form-label">Public Webpage or Feed URL</label>
+            <input type="url" class="form-control" name="target_url" placeholder="https://example.com/gallery">
+            <div class="form-text pg-muted small">Must be a publicly accessible http(s) URL you have permission to monitor.</div>
+          </div>
+
+          <div class="mb-3" id="pg-field-key">
+            <label class="form-label">API Key <span class="pg-muted">(encrypted at rest)</span></label>
+            <input type="password" class="form-control" name="api_key" placeholder="Optional for public webpage; required for APIs" autocomplete="new-password">
+          </div>
+
+          <div class="mb-3" id="pg-field-cx">
+            <label class="form-label">Google Search Engine ID (cx)</label>
+            <input type="text" class="form-control" name="search_engine_id" placeholder="Only needed for Google Custom Search">
+          </div>
+
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="respect_robots" name="respect_robots_txt" checked>
+            <label class="form-check-label small" for="respect_robots">Enforce <code>robots.txt</code> compliance checks</label>
+          </div>
+
+          <button type="submit" class="btn-pg-primary w-100 py-2">
+            <i class="bi bi-shield-plus"></i> Save Monitoring Source
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Integration Architecture Catalog & Setup Guides -->
+  <div class="col-lg-7">
+    <div class="pg-glass h-100">
+      <div class="pg-card-header">
+        <h5 class="pg-card-title"><i class="bi bi-journal-code text-info"></i> Supported Connectors &amp; API Setup Guides</h5>
+      </div>
+      <div class="pg-card-body">
+        <div class="accordion" id="pgSourceGuideAcc">
+          {% for spec in catalog %}
+          <div class="accordion-item bg-transparent border-secondary border-opacity-25 mb-2 rounded-3 overflow-hidden">
+            <h2 class="accordion-header">
+              <button class="accordion-button {% if not loop.first %}collapsed{% endif %} bg-dark bg-opacity-50 text-white py-2 px-3 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#guide-{{ spec.type }}">
+                <span class="small fw-semibold">{{ spec.name }}</span>
+                {% if spec.requires_key %}
+                <span class="pg-badge status-review ms-auto me-2" style="font-size:0.66rem;">API Key Required</span>
+                {% else %}
+                <span class="pg-badge status-resolved ms-auto me-2" style="font-size:0.66rem;">Direct Public URL</span>
+                {% endif %}
+              </button>
+            </h2>
+            <div id="guide-{{ spec.type }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" data-bs-parent="#pgSourceGuideAcc">
+              <div class="accordion-body small pg-muted py-2 px-3 bg-black bg-opacity-25">
+                <p class="mb-2">{{ spec.description }}</p>
+                <ol class="ps-3 mb-0">
+                  {% for s in spec.setup_guide %}
+                  <li class="mb-1">{{ s }}</li>
+                  {% endfor %}
+                </ol>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Configured Sources Table -->
+<div class="pg-glass mb-4">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-hdd-network text-info"></i> Configured Monitoring Sources ({{ sources|length }})</h5>
+  </div>
+  {% if sources %}
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead>
+        <tr>
+          <th>Source Name</th>
+          <th>Type</th>
+          <th>Target / Key</th>
+          <th>Status</th>
+          <th>Last Checked</th>
+          <th>Matches</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for src in sources %}
+        <tr>
+          <td>
+            <div class="fw-semibold text-white">{{ src.name }}</div>
+            <div class="small pg-muted" style="font-size:0.73rem;">{{ src.status_message|short_url(60) }}</div>
+          </td>
+          <td class="pg-mono small text-info">{{ src.source_type }}</td>
+          <td class="small">
+            {% if src.target_url %}
+            <a href="{{ src.target_url }}" target="_blank" rel="noopener noreferrer" class="d-block text-truncate" style="max-width:200px;">{{ src.target_url|short_url(36) }}</a>
+            {% endif %}
+            {% if src.key_hint %}
+            <span class="pg-mono pg-muted" style="font-size:0.72rem;">Key: {{ src.key_hint }}</span>
+            {% elif not src.target_url %}
+            <span class="pg-muted">No credentials</span>
+            {% endif %}
+          </td>
+          <td><span class="pg-badge {{ src.status|status_badge }}">{{ src.status }}</span></td>
+          <td class="pg-mono small pg-muted">{{ src.last_checked_at or 'Never' }}</td>
+          <td class="fw-semibold text-white">{{ src.last_match_count }}</td>
+          <td class="text-end text-nowrap">
+            <form method="POST" action="{{ url_for('scan_website_source', source_id=src.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-pg-primary py-1 px-2" title="Run authorized scan now"><i class="bi bi-play-fill"></i> Scan</button>
+            </form>
+            <form method="POST" action="{{ url_for('toggle_website_source', source_id=src.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-pg-outline py-1 px-2" title="{{ 'Pause' if src.is_enabled else 'Enable' }}">
+                <i class="bi {% if src.is_enabled %}bi-pause-fill{% else %}bi-check2{% endif %}"></i>
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('delete_website_source', source_id=src.id) }}" class="d-inline" data-confirm="Remove monitoring source '{{ src.name }}'?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-pg-danger py-1 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="pg-empty-state">
+    <div class="pg-empty-icon"><i class="bi bi-globe2"></i></div>
+    <h6>No Website Monitoring Sources Configured</h6>
+    <p class="small pg-muted mb-0">Add an authorized API key (Google CSE, Bing, SerpApi) or a permitted public webpage URL above to begin monitoring.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Discovered Website Matches -->
+{% if web_results %}
+<div class="pg-glass mb-4">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-search text-warning"></i> Discovered Website Matches</h5>
+  </div>
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead><tr><th>Scan ID</th><th>Reference</th><th>Website</th><th>Source Link</th><th>Score</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+        {% for r in web_results %}
+        <tr>
+          <td class="pg-mono small text-info">{{ r.scan_uid }}</td>
+          <td class="small text-white">{{ r.reference_title_snapshot }}</td>
+          <td class="small">{{ r.source_name }}</td>
+          <td class="small">{% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener noreferrer">{{ r.source_url|short_url(36) }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}</td>
+          <td><span class="pg-badge {{ r.classification|classification_badge }}">{{ '%.1f'|format(r.similarity_score) }}%</span></td>
+          <td class="pg-mono small pg-muted">{{ r.created_at }}</td>
+          <td class="text-end"><a href="{{ url_for('view_result', result_id=r.id) }}" class="btn btn-sm btn-pg-outline py-1 px-2">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Monitoring Execution Logs -->
+<div class="pg-glass">
+  <div class="pg-card-header">
+    <h5 class="pg-card-title"><i class="bi bi-terminal text-info"></i> Website &amp; Scheduler Logs</h5>
+  </div>
+  {% if logs %}
+  <div class="table-responsive">
+    <table class="pg-table">
+      <thead><tr><th>Timestamp (UTC)</th><th>Run Type</th><th>Source</th><th>Status</th><th>Checked</th><th>Matches</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="pg-mono small pg-muted">{{ log.created_at }}</td>
+          <td class="small text-capitalize">{{ log.run_type }}</td>
+          <td class="small text-white">{{ log.source_name }}</td>
+          <td>
+            <span class="pg-badge {% if log.status == 'completed' %}badge-high{% elif log.status == 'warning' %}badge-possible{% else %}badge-low{% endif %}">
+              {{ log.status }}
+            </span>
+          </td>
+          <td class="pg-mono small">{{ log.items_checked }}</td>
+          <td class="pg-mono small">{{ log.matches_found }}</td>
+          <td class="small pg-muted">{{ log.message }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center small pg-muted">No monitoring runs logged yet.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const sel = document.getElementById("pg-source-type");
+  const fUrl = document.getElementById("pg-field-url");
+  const fCx = document.getElementById("pg-field-cx");
+  function sync() {
+    if (!sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (fUrl) fUrl.style.display = opt.dataset.url === "1" ? "" : "none";
+    if (fCx) fCx.style.display = opt.dataset.cx === "1" ? "" : "none";
+  }
+  if (sel) { sel.addEventListener("change", sync); sync(); }
+})();
+</script>
+{% endblock %}

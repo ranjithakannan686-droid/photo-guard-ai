@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}403 Forbidden{% endblock %}
+{% block shell %}
+<div class="container d-flex align-items-center justify-content-center min-vh-100">
+  <div class="pg-glass p-5 text-center" style="max-width:520px;">
+    <div class="display-2 fw-bold pg-text-gradient mb-2">403</div>
+    <h4 class="mb-2">Access Restricted</h4>
+    <p class="small pg-muted mb-4">You do not have permission to access this resource. PHOTO GUARD AI strictly isolates every user account.</p>
+    <a href="{{ url_for('dashboard' if current_user.is_authenticated else 'landing') }}" class="btn-pg-primary">Return Safely</a>
+  </div>
+</div>
+{% endblock %}
