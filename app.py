@@ -19,6 +19,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 from alert_manager import VALID_ALERT_STATUSES, create_match_alert, update_alert_status
@@ -30,11 +31,10 @@ from database import (
     format_file_size,
     get_db,
     init_db,
-    safe_resolve_under,
-    safe_unlink,
     utc_now_iso,
 )
-from image_matching import ImageValidationError, compare_images, save_validated_image, validate_and_inspect_bytes
+from image_matching import ImageValidationError, compare_images, validate_and_inspect_bytes
+from storage import delete_file, get_local_path, store_bytes, store_local_file
 from report_generator import generate_scan_report_pdf, generate_summary_report_pdf
 from scheduler import get_user_scheduler_status, is_scheduler_running, run_user_monitoring_cycle, start_scheduler
 from social_monitoring import PLATFORM_GUIDES, run_social_scan, test_platform_connection
@@ -46,6 +46,8 @@ csrf = CSRFProtect()
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
+    # Trust X-Forwarded-Proto/Host headers behind cloud HTTPS proxies (Render, Railway, etc.)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     init_db()
     csrf.init_app(app)
@@ -204,7 +206,7 @@ def create_app() -> Flask:
         ).fetchone()
         if not row:
             abort(404)
-        full_path = safe_resolve_under(Config.REFERENCE_FOLDER, row["file_path"])
+        full_path = get_local_path("reference", row["file_path"])
         if not full_path or not full_path.is_file():
             abort(404)
         return send_file(str(full_path), mimetype=row["mime_type"], conditional=True)
@@ -219,7 +221,7 @@ def create_app() -> Flask:
         ).fetchone()
         if not row:
             abort(404)
-        full_path = safe_resolve_under(Config.UPLOAD_FOLDER, row["file_path"])
+        full_path = get_local_path("uploads", row["file_path"])
         if not full_path or not full_path.is_file():
             abort(404)
         return send_file(str(full_path), mimetype=row["mime_type"], conditional=True)
@@ -234,7 +236,7 @@ def create_app() -> Flask:
         ).fetchone()
         if not row or not row["match_visualization_path"]:
             abort(404)
-        full_path = safe_resolve_under(Config.REPORTS_FOLDER, row["match_visualization_path"])
+        full_path = get_local_path("reports", row["match_visualization_path"])
         if not full_path or not full_path.is_file():
             abort(404)
         return send_file(str(full_path), mimetype="image/png", conditional=True)
@@ -249,7 +251,7 @@ def create_app() -> Flask:
         ).fetchone()
         if not row or not row["discovered_image_path"]:
             abort(404)
-        full_path = safe_resolve_under(Config.REPORTS_FOLDER, row["discovered_image_path"])
+        full_path = get_local_path("reports", row["discovered_image_path"])
         if not full_path or not full_path.is_file():
             abort(404)
         mime = "image/png" if full_path.suffix.lower() == ".png" else "image/jpeg"
@@ -433,8 +435,8 @@ def create_app() -> Flask:
                     errors.append(f"{f.filename}: {exc}")
                     continue
 
-                save_validated_image(raw, dirs["reference"], meta["stored_filename"])
                 rel_path = f"user_{uid}/{meta['stored_filename']}"
+                store_bytes("reference", rel_path, raw, meta["mime_type"])
                 final_title = title_input if (title_input and len(files) == 1) else (
                     f"{title_input} #{idx + 1}" if title_input else Path_stem(orig_name)
                 )
@@ -536,7 +538,7 @@ def create_app() -> Flask:
         row = db.execute("SELECT file_path, title FROM reference_images WHERE id = ? AND user_id = ?", (image_id, current_user.id)).fetchone()
         if not row:
             abort(404)
-        safe_unlink(Config.REFERENCE_FOLDER, row["file_path"])
+        delete_file("reference", row["file_path"])
         db.execute("DELETE FROM reference_images WHERE id = ? AND user_id = ?", (image_id, current_user.id))
         db.commit()
         flash(f"Reference photo '{row['title']}' deleted securely.", "info")
@@ -579,8 +581,8 @@ def create_app() -> Flask:
                     errors.append(f"{f.filename}: {exc}")
                     continue
 
-                save_validated_image(raw, dirs["uploads"], meta["stored_filename"])
                 rel_path = f"user_{uid}/{meta['stored_filename']}"
+                store_bytes("uploads", rel_path, raw, meta["mime_type"])
                 cur = db.execute(
                     """
                     INSERT INTO uploaded_images
@@ -648,7 +650,7 @@ def create_app() -> Flask:
         row = db.execute("SELECT file_path, original_filename FROM uploaded_images WHERE id = ? AND user_id = ?", (image_id, current_user.id)).fetchone()
         if not row:
             abort(404)
-        safe_unlink(Config.UPLOAD_FOLDER, row["file_path"])
+        delete_file("uploads", row["file_path"])
         db.execute("DELETE FROM uploaded_images WHERE id = ? AND user_id = ?", (image_id, current_user.id))
         db.commit()
         flash(f"Uploaded image '{row['original_filename']}' removed.", "info")
@@ -729,12 +731,12 @@ def create_app() -> Flask:
         alerts_created = 0
 
         for up in up_rows:
-            up_abs = safe_resolve_under(Config.UPLOAD_FOLDER, up["file_path"])
+            up_abs = get_local_path("uploads", up["file_path"])
             if not up_abs or not up_abs.is_file():
                 continue
 
             for ref in ref_rows:
-                ref_abs = safe_resolve_under(Config.REFERENCE_FOLDER, ref["file_path"])
+                ref_abs = get_local_path("reference", ref["file_path"])
                 if not ref_abs or not ref_abs.is_file():
                     continue
 
@@ -744,6 +746,8 @@ def create_app() -> Flask:
 
                 metrics = compare_images(ref_abs, up_abs, save_viz_path=viz_abs)
                 rel_viz = f"user_{uid}/matches/{viz_filename}" if metrics["viz_saved"] else ""
+                if rel_viz:
+                    store_local_file("reports", rel_viz, viz_abs, "image/png")
 
                 cur = db.execute(
                     """
@@ -1397,8 +1401,8 @@ def create_app() -> Flask:
         ).fetchone()
         if not row:
             abort(404)
-        safe_unlink(Config.REPORTS_FOLDER, row["match_visualization_path"])
-        safe_unlink(Config.REPORTS_FOLDER, row["discovered_image_path"])
+        delete_file("reports", row["match_visualization_path"])
+        delete_file("reports", row["discovered_image_path"])
         db.execute("DELETE FROM detection_results WHERE id = ? AND user_id = ?", (detection_result_id, current_user.id))
         db.commit()
         flash(f"Detection record {row['scan_uid']} deleted.", "info")
@@ -1467,9 +1471,9 @@ def create_app() -> Flask:
         ).fetchone()
         if not row:
             abort(404)
-        full_path = safe_resolve_under(Config.REPORTS_FOLDER, row["file_path"])
+        full_path = get_local_path("reports", row["file_path"])
         if not full_path or not full_path.is_file():
-            flash("Report PDF file could not be found on disk.", "danger")
+            flash("Report PDF file could not be found in storage.", "danger")
             return redirect(url_for("reports"))
         db.execute("UPDATE generated_reports SET download_count = download_count + 1 WHERE id = ?", (report_id,))
         db.commit()
@@ -1482,7 +1486,7 @@ def create_app() -> Flask:
         row = db.execute("SELECT file_path, report_uid FROM generated_reports WHERE id = ? AND user_id = ?", (report_id, current_user.id)).fetchone()
         if not row:
             abort(404)
-        safe_unlink(Config.REPORTS_FOLDER, row["file_path"])
+        delete_file("reports", row["file_path"])
         db.execute("DELETE FROM generated_reports WHERE id = ? AND user_id = ?", (report_id, current_user.id))
         db.commit()
         flash(f"Report {row['report_uid']} removed.", "info")

@@ -115,7 +115,21 @@ Open `http://127.0.0.1:5000` and click the **Install** icon in the address bar o
    - **Build Command:** `pip install -r requirements.txt`
    - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120`
    - **Environment Variables:** `HTTPS_ENABLED=1`, `FLASK_DEBUG=0`, `ENABLE_SCHEDULER=1`, `SECRET_KEY`, `PHOTO_GUARD_ENCRYPTION_KEY`.
-   - *(Note: Free-tier ephemeral disks reset SQLite & uploads on restart; attach a persistent disk for permanent cloud storage.)*
+   - *(Note: Free-tier ephemeral disks reset SQLite & uploads on restart unless you attach Supabase PostgreSQL + Storage below.)*
+
+### Permanent Free Cloud Storage (Supabase + Render)
+To keep user accounts, detection history, alerts, uploaded photos, match maps, and PDF reports **permanently** across Render sleeps and redeploys:
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **Project Settings → Database → Connect → Session pooler**, copy the IPv4-compatible PostgreSQL URI (append `?sslmode=require` if absent).
+3. In **Project Settings → API**, copy **Project URL** and **service_role** key.
+4. Add these Environment Variables on Render:
+   - `DATABASE_URL` = your Supabase Session Pooler PostgreSQL URI
+   - `SUPABASE_URL` = your Supabase Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase `service_role` secret key
+   - `SUPABASE_STORAGE_BUCKET` = `photo-guard-private` (auto-created as a **private** bucket on first upload)
+   - `SECRET_KEY` & `PHOTO_GUARD_ENCRYPTION_KEY` = fixed long random strings
+   - `HTTPS_ENABLED` = `1`
+5. Redeploy — all 10 PostgreSQL tables are created automatically on startup!
 
 ### Install on Phone
 - **Android (Chrome):** Open your HTTPS URL → **⋮** → **Install app** / **Add to Home screen**.

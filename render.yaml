@@ -16,3 +16,13 @@ services:
         generateValue: true
       - key: PHOTO_GUARD_ENCRYPTION_KEY
         generateValue: true
+      # Set these 3 values from your free Supabase project (Project Settings -> Database / API)
+      # so accounts, history, alerts, images, and PDFs persist permanently across Render sleeps!
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "photo-guard-private"

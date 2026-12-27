@@ -5,7 +5,8 @@ import requests
 from alert_manager import create_match_alert
 from auth import decrypt_secret, ensure_user_dirs
 from config import Config
-from database import safe_resolve_under, utc_now_iso
+from database import utc_now_iso
+from storage import get_local_path, store_local_file
 from image_matching import ImageValidationError, compare_images, save_validated_image, validate_and_inspect_bytes
 from website_monitoring import safe_download_image, validate_public_http_url
 
@@ -417,7 +418,7 @@ def run_social_scan(conn, user_row, integration_row, run_type: str = "manual") -
         keep_discovered = False
 
         for ref in ref_rows:
-            ref_abs = safe_resolve_under(Config.REFERENCE_FOLDER, ref["file_path"])
+            ref_abs = get_local_path("reference", ref["file_path"])
             if not ref_abs or not ref_abs.is_file():
                 continue
             scan_uid = f"SOC-{secrets.token_hex(3).upper()}"
@@ -432,6 +433,8 @@ def run_social_scan(conn, user_row, integration_row, run_type: str = "manual") -
             keep_discovered = True
             matches_found += 1
             rel_viz = f"user_{user_id}/matches/{viz_filename}" if metrics["viz_saved"] else ""
+            if rel_viz:
+                store_local_file("reports", rel_viz, viz_abs, "image/png")
 
             cur = conn.execute(
                 """
@@ -507,7 +510,9 @@ def run_social_scan(conn, user_row, integration_row, run_type: str = "manual") -
             ):
                 alerts_created += 1
 
-        if not keep_discovered and disc_path.exists():
+        if keep_discovered:
+            store_local_file("reports", rel_disc_path, disc_path, meta["mime_type"])
+        elif disc_path.exists():
             disc_path.unlink(missing_ok=True)
 
     duration_ms = int((time.perf_counter() - t0) * 1000)

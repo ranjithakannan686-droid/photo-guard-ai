@@ -46,10 +46,19 @@ class Config:
     SECRET_KEY = _load_or_create_secret(".secret_key", "SECRET_KEY")
     ENCRYPTION_SECRET = _load_or_create_secret(".encryption_key", "PHOTO_GUARD_ENCRYPTION_KEY")
 
+    # Database (SQLite locally, or permanent Supabase PostgreSQL when DATABASE_URL is set)
     DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DATABASE_DIR / "photo_guard_ai.db")))
+    DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://") :]
+
+    # File Storage (local folders by default, or permanent private Supabase Storage bucket)
     UPLOAD_FOLDER = UPLOAD_FOLDER
     REFERENCE_FOLDER = REFERENCE_FOLDER
     REPORTS_FOLDER = REPORTS_FOLDER
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "photo-guard-private").strip() or "photo-guard-private"
 
     ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
     ALLOWED_MIME_FORMATS = {"JPEG", "PNG"}
@@ -57,11 +66,16 @@ class Config:
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50 MB total batch upload
     MAX_IMAGE_PIXELS = 36_000_000  # Decompression-bomb guard
 
-    # Session & CSRF security
+    # Session & CSRF security (persistent 30-day login for mobile/PWA usability)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("HTTPS_ENABLED", "0") == "1"
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
+    SESSION_REFRESH_EACH_REQUEST = True
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
+    REMEMBER_COOKIE_DURATION = timedelta(days=30)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     WTF_CSRF_TIME_LIMIT = 60 * 60 * 6  # 6 hours
 
     # AI Matching Thresholds
@@ -88,3 +102,11 @@ class Config:
     @classmethod
     def smtp_configured(cls) -> bool:
         return bool(cls.SMTP_HOST and cls.SMTP_FROM_EMAIL)
+
+    @classmethod
+    def using_postgres(cls) -> bool:
+        return cls.DATABASE_URL.startswith("postgresql://")
+
+    @classmethod
+    def using_supabase_storage(cls) -> bool:
+        return bool(cls.SUPABASE_URL and cls.SUPABASE_SERVICE_ROLE_KEY)

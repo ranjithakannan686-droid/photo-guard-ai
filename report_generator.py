@@ -20,7 +20,8 @@ from reportlab.graphics.shapes import Drawing, Rect, String, Polygon, Circle
 
 from auth import ensure_user_dirs
 from config import Config
-from database import safe_resolve_under, utc_now_iso
+from database import utc_now_iso
+from storage import get_local_path, store_local_file
 
 NAVY = colors.HexColor("#081024")
 NAVY_MID = colors.HexColor("#101e42")
@@ -161,7 +162,7 @@ def generate_scan_report_pdf(conn, user_row, detection_row) -> dict:
             (detection_row["reference_image_id"], user_id),
         ).fetchone()
         if ref_row:
-            ref_path = safe_resolve_under(Config.REFERENCE_FOLDER, ref_row["file_path"])
+            ref_path = get_local_path("reference", ref_row["file_path"])
 
     test_path = None
     if detection_row["uploaded_image_id"]:
@@ -170,12 +171,12 @@ def generate_scan_report_pdf(conn, user_row, detection_row) -> dict:
             (detection_row["uploaded_image_id"], user_id),
         ).fetchone()
         if up_row:
-            test_path = safe_resolve_under(Config.UPLOAD_FOLDER, up_row["file_path"])
+            test_path = get_local_path("uploads", up_row["file_path"])
     elif detection_row["discovered_image_path"]:
-        test_path = safe_resolve_under(Config.REPORTS_FOLDER, detection_row["discovered_image_path"])
+        test_path = get_local_path("reports", detection_row["discovered_image_path"])
 
     viz_path = (
-        safe_resolve_under(Config.REPORTS_FOLDER, detection_row["match_visualization_path"])
+        get_local_path("reports", detection_row["match_visualization_path"])
         if detection_row["match_visualization_path"]
         else None
     )
@@ -405,6 +406,7 @@ def generate_scan_report_pdf(conn, user_row, detection_row) -> dict:
         onLaterPages=lambda c, d: _draw_header_footer(c, d, report_uid, title_subtitle),
     )
 
+    store_local_file("reports", rel_path, pdf_path, "application/pdf")
     fsize = pdf_path.stat().st_size if pdf_path.exists() else 0
     now = utc_now_iso()
     title = f"Detection Report — {detection_row['scan_uid']} ({detection_row['reference_title_snapshot'][:35]})"
@@ -547,6 +549,7 @@ def generate_summary_report_pdf(conn, user_row) -> dict:
         onLaterPages=lambda c, d: _draw_header_footer(c, d, report_uid, "Executive Monitoring Summary Report"),
     )
 
+    store_local_file("reports", rel_path, pdf_path, "application/pdf")
     fsize = pdf_path.stat().st_size if pdf_path.exists() else 0
     now = utc_now_iso()
     title = f"Executive Summary Report ({now[:10]})"

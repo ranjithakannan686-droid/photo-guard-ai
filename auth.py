@@ -230,7 +230,7 @@ def register():
 
         row = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         session.permanent = True
-        login_user(User(row), remember=False)
+        login_user(User(row), remember=True, duration=Config.REMEMBER_COOKIE_DURATION)
         db.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, user_id))
         db.commit()
 
@@ -277,7 +277,7 @@ def login():
         db.commit()
 
         session.permanent = True
-        login_user(User(row), remember=remember)
+        login_user(User(row), remember=remember, duration=Config.REMEMBER_COOKIE_DURATION if remember else None)
         flash(f"Welcome back, {row['full_name'].split()[0]}!", "success")
 
         next_page = request.args.get("next", "")
@@ -291,10 +291,12 @@ def login():
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
-    logout_user()
     session.clear()
+    logout_user()
     flash("You have been securely signed out.", "info")
-    return redirect(url_for("landing"))
+    resp = redirect(url_for("landing"))
+    resp.delete_cookie("remember_token", path="/", samesite="Lax", secure=Config.REMEMBER_COOKIE_SECURE)
+    return resp
 
 
 @auth_bp.route("/profile", methods=["GET", "POST"])
@@ -460,10 +462,8 @@ def settings():
             logout_user()
             db.execute("DELETE FROM users WHERE id = ?", (uid,))
             db.commit()
-            for root in (Config.REFERENCE_FOLDER, Config.UPLOAD_FOLDER, Config.REPORTS_FOLDER):
-                user_dir = Path(root) / f"user_{uid}"
-                if user_dir.exists():
-                    shutil.rmtree(user_dir, ignore_errors=True)
+            from storage import delete_user_storage
+            delete_user_storage(uid)
             session.clear()
             flash("Your account and all isolated files have been permanently removed.", "info")
             return redirect(url_for("landing"))
